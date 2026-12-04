@@ -80,9 +80,12 @@ for (const l of linhas) {
 // Correções conferidas na fonte (site da concessionária, ARTESP, ANTT): data/pedagio-correcoes.csv.
 // acao "tarifa" troca carro/eixo (vazio = mantém o do mapa); "ignorar" tira a praça do cálculo
 // (pórtico duplicado, praça desativada, cobrança que ainda não começou).
+// variavel "sim" = tarifa muda com horário/dia (a página avisa); grupo = pórticos que cobram uma vez só
+// por viagem (ex.: free flow por trecho): na mesma rota, conta só o primeiro do grupo.
+// Sem vírgula dentro dos campos.
 const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
   .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
-  .map((l) => { const [id, acao, carro, eixo, data, fonte] = l.split(','); return { id: Number(id), acao: acao.trim(), carro, eixo, data, fonte }; });
+  .map((l) => { const [id, acao, carro, eixo, variavel, grupo, data, fonte] = l.split(',').map((v) => (v ?? '').trim()); return { id: Number(id), acao, carro, eixo, variavel, grupo, data, fonte }; });
 const noMapa = pracas.length;
 let corrigidas = 0;
 for (const c of correcoes) {
@@ -93,6 +96,8 @@ for (const c of correcoes) {
   const num = (v) => (v != null && v.trim() !== '' ? Number(v.replace(',', '.')) : null);
   if (num(c.carro) != null) pracas[k].carro = num(c.carro);
   if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
+  if (c.variavel === 'sim') pracas[k].variavel = true;
+  if (c.grupo) pracas[k].grupo = c.grupo;
   pracas[k].conferido = c.data || pracas[k].conferido;
   pracas[k].fonte = c.fonte || null;
 }

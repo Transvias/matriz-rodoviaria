@@ -42,11 +42,13 @@ function lerBin(slug, destino) {
   if (existsSync(arq)) {
     const l = readFileSync(arq);
     let ini = 0;
-    for (let d = 0; d < j; d++) if (b[N * 4 + d] !== 255) ini += b[N * 4 + d];
-    const n = b[N * 4 + j] === 255 ? 0 : b[N * 4 + j];
+    const qtd = (v) => (v === 255 ? 0 : v & 127);
+    for (let d = 0; d < j; d++) ini += qtd(b[N * 4 + d]);
+    const n = qtd(b[N * 4 + j]);
     for (let k = 0; k < n; k++) { const p = meta.pracas[l.readUInt16LE((ini + k) * 2)]; pracas.push(`${p.nome || p.id} ${p.carro ?? '?'}`); }
   }
-  return { carro: v(b.readUInt16LE(j * 2)), eixo: v(b.readUInt16LE(N * 2 + j * 2)), n: b[N * 4 + j], pracas };
+  const c = b[N * 4 + j];
+  return { carro: v(b.readUInt16LE(j * 2)), eixo: v(b.readUInt16LE(N * 2 + j * 2)), n: c === 255 ? 255 : c & 127, variavel: c !== 255 && c >= 128, pracas };
 }
 
 async function pelaRota(o, d) {
@@ -67,7 +69,7 @@ async function pelaRota(o, d) {
       const ida = k < geo.length - 1 ? rumoDe(geo[k], geo[k + 1]) : rumoDe(geo[k - 1], geo[k]);
       if (difAng(ida, p.rumo) > 60) continue;
     }
-    if (achadas.some((q) => chave(q) && chave(q) === chave(p) && metros(q, p) < 5000)) continue;
+    if (achadas.some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000))) continue;
     achadas.push(p);
   }
   const soma = (k) => (achadas.some((p) => p[k] == null) ? null : Math.round(achadas.reduce((s, p) => s + p[k], 0) * 10) / 10);

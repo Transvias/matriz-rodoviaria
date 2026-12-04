@@ -12,7 +12,8 @@
 // Saída por cidade de origem: out/pedagio/<slug>.bin, com N = número de cidades, little-endian:
 //   N x Uint16 = pedágio de carro na rota, em décimos de real          \  0xFFFF = sem rota, ou alguma
 //   N x Uint16 = pedágio por eixo de caminhão na rota, em décimos       /  praça da rota sem essa tarifa
-//   N x Uint8  = número de praças na rota (255 = sem rota)
+//   N x Uint8  = número de praças na rota (até 126), + 128 se alguma tem tarifa variável (horário/dia);
+//                255 = sem rota
 // out/pedagio-pracas/<slug>.bin: as praças de cada rota, em ordem de destino, como Uint16 = posição da praça
 // em pedagio.json (a quantidade por destino é o Uint8 do arquivo acima). Serve para conferir as praças que
 // mais pesam e, no futuro, para listar as praças na página.
@@ -158,18 +159,21 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         achadas.push(p);
         resumo.folga[Math.abs(folga) <= 0.5 ? 0 : Math.abs(folga) <= 1.5 ? 1 : 2]++;
       }
-      let carro = 0, eixo = 0, n = 0;
+      let carro = 0, eixo = 0, n = 0, variavel = false;
       for (let i = 0; i < achadas.length; i++) {
         const pr = pracas[achadas[i]];
-        // Mesmo nome a menos de 5 km de uma praça já contada: é a mesma cobrança.
+        // Mesmo nome a menos de 5 km de uma praça já contada, ou mesmo grupo de cobrança (tabela de
+        // correções): é a mesma cobrança.
         let repetida = false;
-        if (pr.chave) for (let j = 0; j < i; j++) {
+        for (let j = 0; j < i && !repetida; j++) {
           const q = pracas[achadas[j]];
-          if (q.chave === pr.chave && metros(q, pr) < 5000) { repetida = true; break; }
+          if (pr.grupo && q.grupo === pr.grupo) repetida = true;
+          else if (pr.chave && q.chave === pr.chave && metros(q, pr) < 5000) repetida = true;
         }
         if (repetida) continue;
         n++;
         lista.push(achadas[i]);
+        if (pr.variavel) variavel = true;
         resumo.usoPraca[achadas[i]]++;
         carro = carro == null || pr.carro == null ? null : carro + pr.carro;
         eixo = eixo == null || pr.eixo == null ? null : eixo + pr.eixo;
@@ -180,7 +184,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       const dec = (v) => (v == null ? SEM : Math.min(SEM - 1, Math.round(v * 10)));
       buf.writeUInt16LE(dec(carro), d * 2);
       buf.writeUInt16LE(dec(eixo), N * 2 + d * 2);
-      buf[N * 4 + d] = Math.min(254, n);
+      buf[N * 4 + d] = Math.min(126, n) + (variavel ? 128 : 0);
     }
     writeFileSync(new URL(`../out/pedagio/${origem.slug}.bin`, import.meta.url), buf);
     writeFileSync(new URL(`../out/pedagio-pracas/${origem.slug}.bin`, import.meta.url), Buffer.from(Uint16Array.from(lista).buffer));
@@ -202,7 +206,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       fonte: 'Dados © colaboradores do OpenStreetMap (ODbL)',
       pracas: pracas.map((p, k) => ({
         id: p.id, nome: p.nome, operador: p.operador, tipo: p.tipo, lat: p.lat, lon: p.lon,
-        carro: p.carro, eixo: p.eixo, variavel: p.variavel, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
+        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), grupo: p.grupo || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
       })),
     };
     writeFileSync(new URL('../out/pedagio.json', import.meta.url), JSON.stringify(meta));
