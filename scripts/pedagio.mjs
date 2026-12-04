@@ -7,7 +7,8 @@
 //
 // Praças com sentido (tag direction do OSM) entram com "bearings" no OSRM: só contam quando a rota
 // passa por elas naquele sentido. Praças de mesmo nome a menos de 5 km uma da outra na mesma rota
-// (pórticos de free flow duplicados no mapa) contam uma vez só.
+// (pórticos de free flow duplicados no mapa), ou quaisquer duas a menos de 500 m (cabines de faixas
+// paralelas da mesma praça), contam uma vez só.
 //
 // Saída por cidade de origem: out/pedagio/<slug>.bin, com N = número de cidades, little-endian:
 //   N x Uint16 = pedágio de carro na rota, em décimos de real          \  0xFFFF = sem rota, ou alguma
@@ -171,6 +172,8 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
           const q = pracas[achadas[j]];
           if (pr.grupo && q.grupo === pr.grupo) repetida = true;
           else if (pr.chave && q.chave === pr.chave && metros(q, pr) < 5000) repetida = true;
+          // Cabines de faixas paralelas da mesma praça (empatam no tempo): uma cobrança só.
+          else if (metros(q, pr) < 500) repetida = true;
         }
         if (repetida) continue;
         n++;

@@ -71,7 +71,7 @@ async function pelaRota(o, d) {
       if (difAng(ida, p.rumo) > 60) continue;
     }
     if (p.isento_se && p.isento_se.some((x) => naRota.has(x))) continue;
-    if (achadas.some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000))) continue;
+    if (achadas.some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000) || metros(q, p) < 500)) continue;
     achadas.push(p);
   }
   const soma = (k) => (achadas.some((p) => p[k] == null) ? null : Math.round(achadas.reduce((s, p) => s + p[k], 0) * 10) / 10);
