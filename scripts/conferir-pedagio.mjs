@@ -2,7 +2,7 @@
 // para uma amostra de pares, pede a rota com annotations=nodes e soma as praças pelas quais ela passa
 // (o nó da praça está na lista de nós da rota, no sentido certo). Precisa do OSRM no ar.
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 
 const OSRM = process.env.OSRM_URL || 'http://127.0.0.1:5000';
 const cidades = JSON.parse(readFileSync(new URL('../data/cidades.json', import.meta.url), 'utf8'));
@@ -36,7 +36,17 @@ const chave = (p) => p.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase
 function lerBin(slug, destino) {
   const b = readFileSync(new URL(`${slug}.bin`, dir)), j = idx[destino];
   const v = (x) => (x === 0xffff ? null : x / 10);
-  return { carro: v(b.readUInt16LE(j * 2)), eixo: v(b.readUInt16LE(N * 2 + j * 2)), n: b[N * 4 + j] };
+  // Praças da rota pela tabela (pedagio-pracas/<slug>.bin, na ordem dos destinos).
+  let pracas = [];
+  const arq = new URL(`../out/pedagio-pracas/${slug}.bin`, import.meta.url);
+  if (existsSync(arq)) {
+    const l = readFileSync(arq);
+    let ini = 0;
+    for (let d = 0; d < j; d++) if (b[N * 4 + d] !== 255) ini += b[N * 4 + d];
+    const n = b[N * 4 + j] === 255 ? 0 : b[N * 4 + j];
+    for (let k = 0; k < n; k++) { const p = meta.pracas[l.readUInt16LE((ini + k) * 2)]; pracas.push(`${p.nome || p.id} ${p.carro ?? '?'}`); }
+  }
+  return { carro: v(b.readUInt16LE(j * 2)), eixo: v(b.readUInt16LE(N * 2 + j * 2)), n: b[N * 4 + j], pracas };
 }
 
 async function pelaRota(o, d) {
@@ -87,7 +97,12 @@ for (const [o, d] of [...conhecidos, ...pares]) {
   const ok = t.carro === r.carro && t.n === r.n;
   if (ok) iguais++;
   else if (t.carro != null && r.carro != null && Math.abs(t.carro - r.carro) <= 0.1 * Math.max(t.carro, r.carro)) perto++;
-  if (!ok) difs.push(`${o} -> ${d}: tabela R$ ${t.carro} (${t.n}) x rota R$ ${r.carro} (${r.n}) [${r.pracas.join(', ')}]`);
+  if (!ok) {
+    const so = (a, b) => a.filter((x) => !b.includes(x));
+    difs.push(`${o} -> ${d}: tabela R$ ${t.carro} (${t.n}) x rota R$ ${r.carro} (${r.n}); só na tabela: [${so(t.pracas, r.pracas).join(', ')}]; só na rota: [${so(r.pracas, t.pracas).join(', ')}]`);
+  }
 }
-avisar('Pedágio: pares conhecidos', conhecidos.map(([o, d]) => { const t = lerBin(o, d); return `${o} -> ${d}: carro R$ ${t.carro}, eixo R$ ${t.eixo}, ${t.n} praças`; }).join('\n') || '(nenhuma origem conhecida nesta rodada)');
-avisar('Pedágio: tabela x rota', `${iguais}/${total} iguais, ${perto} diferentes em até 10%.\n${difs.slice(0, 25).join('\n')}`);
+avisar('Pedágio: pares conhecidos', conhecidos.map(([o, d]) => { const t = lerBin(o, d); return `${o} -> ${d}: carro R$ ${t.carro}, eixo R$ ${t.eixo}, ${t.n} praças [${t.pracas.join(', ')}]`; }).join('\n') || '(nenhuma origem conhecida nesta rodada)');
+avisar('Pedágio: tabela x rota', `${iguais}/${total} iguais, ${perto} diferentes em até 10%.\n${difs.slice(0, 6).join('\n')}`);
+// Relatório completo vai no pacote (as anotações do GitHub cortam textos longos).
+writeFileSync(new URL('../out/pedagio-conferencia.txt', import.meta.url), `${iguais}/${total} iguais, ${perto} diferentes em até 10%.\n\n${difs.join('\n')}\n`);

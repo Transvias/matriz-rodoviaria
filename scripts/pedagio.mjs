@@ -22,7 +22,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const SEM = 0xffff;
-const TOL_S = Number(process.env.PEDAGIO_TOL_S) || 3;   // segundos
+const TOL_S = Number(process.env.PEDAGIO_TOL_S) || 1.5; // segundos
 const TOL_M = Number(process.env.PEDAGIO_TOL_M) || 50;  // metros
 const ENCAIXE_M = 5;          // a praça precisa estar a até 5 m de uma via roteável
 const ABERTURA = 45;          // graus de tolerância no sentido da praça
@@ -202,7 +202,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       fonte: 'Dados © colaboradores do OpenStreetMap (ODbL)',
       pracas: pracas.map((p, k) => ({
         id: p.id, nome: p.nome, operador: p.operador, tipo: p.tipo, lat: p.lat, lon: p.lon,
-        carro: p.carro, eixo: p.eixo, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
+        carro: p.carro, eixo: p.eixo, variavel: p.variavel, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
       })),
     };
     writeFileSync(new URL('../out/pedagio.json', import.meta.url), JSON.stringify(meta));

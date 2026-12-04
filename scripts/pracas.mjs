@@ -17,17 +17,23 @@ const CARRO = ['motorcar', 'car', 'motor_vehicle', 'vehicle'];
 const EIXO = ['hgv/axle', 'truck/axle', 'goods/axle', 'axle'];
 const RUMOS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
 
-// "8.20BRL/motorcar", "8,20 BRL/motorcar", "BRL 8.20/motorcar" -> { motorcar: 8.2 }
+// "8.20BRL/motorcar", "8,20 BRL/motorcar", "BRL 8.20/motorcar", "85.00BRL motorcar" -> { motorcar: 8.2 }.
+// Tarifa por dia ("Mo-Fr 9.80BRL/motorcar;Sa-Su 14.70BRL/motorcar"): vale a de dia útil, e a praça fica
+// marcada como tarifa variável.
 function tarifas(tags) {
-  const out = {}, ruins = [];
+  const out = {}, fds = {}, ruins = [];
   const partes = String(tags.charge || '').split(';').map((s) => s.trim()).filter(Boolean);
   for (const p of partes) {
-    const m = p.match(/^(?:BRL|R\$)?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:BRL|R\$)?\s*(?:\/\s*(.+))?$/i);
+    const m = p.match(/^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)[A-Za-z,\- ]*?)\s+)?(?:BRL|R\$)?\s*(\d+(?:[.,]\d+)?)\s*(?:BRL|R\$)?\s*(?:[\/\s]\s*(.+))?$/i);
     if (!m) { ruins.push(p); continue; }
-    const valor = Number(m[1].replace(',', '.'));
-    const quem = (m[2] || 'vehicle').trim().toLowerCase().replace(/\s+/g, '');
-    out[quem] = valor;
+    const valor = Number(m[2].replace(',', '.'));
+    const quem = (m[3] || 'vehicle').trim().toLowerCase().replace(/\s+/g, '');
+    const soFimDeSemana = m[1] && /^(Sa|Su|PH)/i.test(m[1]) && !/Mo|Tu|We|Th|Fr/i.test(m[1]);
+    (soFimDeSemana ? fds : out)[quem] = valor;
   }
+  // Só fim de semana no mapa: usa esse. Senão, dia útil (sem misturar carro de dia útil com eixo de sábado).
+  const variavel = Object.keys(out).length > 0 && Object.keys(fds).length > 0;
+  if (!Object.keys(out).length) Object.assign(out, fds);
   // Também aparece como charge:motorcar=8.20 BRL.
   for (const [k, v] of Object.entries(tags)) {
     const m = k.match(/^charge:(.+)$/);
@@ -36,7 +42,7 @@ function tarifas(tags) {
     if (n) out[m[1].toLowerCase()] = Number(n[1].replace(',', '.'));
   }
   const pega = (chaves) => { for (const c of chaves) if (out[c] != null) return out[c]; return null; };
-  return { carro: pega(CARRO), eixo: pega(EIXO), ruins };
+  return { carro: pega(CARRO), eixo: pega(EIXO), variavel, ruins };
 }
 
 // direction pode ser graus ("135") ou rumo ("SE"). forward/backward dependem do sentido da via: ficam sem rumo.
@@ -65,7 +71,7 @@ for (const l of linhas) {
     nome: t.name || t.note || t.description || '',
     operador: t.operator || '',
     tipo: t.highway === 'toll_gantry' ? 'portico' : 'praca',
-    carro: tar.carro, eixo: tar.eixo,
+    carro: tar.carro, eixo: tar.eixo, variavel: tar.variavel,
     direcao: rumo(t.direction),
     conferido: t.check_date || t['check_date:charge'] || t.survey_date || null,
   });
