@@ -15,7 +15,9 @@ const GENERICO = /^(pedagio|praca|praca de pedagio|pedagio free flow|free flow|p
 // - isento_se: não cobra se a rota passa por uma das praças listadas (ex.: free flow da Dutra x Arujá);
 // - mesmo grupo de cobrança, mesmo nome (não genérico) a menos de 5 km, ou qualquer praça a menos de
 //   500 m (cabines de faixas paralelas): é uma cobrança só, e fica a de tarifa maior (desconhecida vence,
-//   para nunca subestimar).
+//   para nunca subestimar);
+// - tarifa zero para carro e caminhão (cobrança suspensa ou concessão encerrada, ex.: Sapucaia na BR-393,
+//   antiga praça de Cristalina na BR-040): não conta como praça.
 export function cobradas(achadas) {
   const ids = new Set(achadas.map((p) => p.id));
   const out = [];
@@ -29,5 +31,5 @@ export function cobradas(achadas) {
     const q = out[k];
     if (q.carro != null && (p.carro == null || p.carro > q.carro)) out[k] = p;
   }
-  return out;
+  return out.filter((p) => !(p.carro === 0 && !p.eixo));
 }

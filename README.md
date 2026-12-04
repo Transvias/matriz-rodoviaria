@@ -39,7 +39,7 @@ alguma praça tem tarifa que muda com horário ou dia). `0xFFFF` = sem rota, alg
 tarifa no mapa ou total acima de R$ 655; 255 = sem rota. `pedagio-pracas/<slug>.bin` lista as praças de
 cada rota (posição em `pedagio.json`). Correções conferidas na fonte ficam em `data/pedagio-correcoes.csv`. Uma praça conta
 quando ir da origem até ela e dela ao destino leva o mesmo tempo e a mesma distância que a rota direta; praças
-com a tag `direction` só contam no sentido certo. `pedagio.json` traz as praças usadas e um resumo. É uma
+com a tag `direction` só contam no sentido certo. Praça com tarifa zero para carro e caminhão (cobrança suspensa) não conta. `pedagio.json` traz as praças usadas e um resumo. É uma
 estimativa: a tarifa é a que está no OpenStreetMap.
 
 Para rodar localmente com um OSRM já no ar:
