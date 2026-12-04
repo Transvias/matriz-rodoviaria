@@ -13,6 +13,9 @@
 //   N x Uint16 = pedágio de carro na rota, em décimos de real          \  0xFFFF = sem rota, ou alguma
 //   N x Uint16 = pedágio por eixo de caminhão na rota, em décimos       /  praça da rota sem essa tarifa
 //   N x Uint8  = número de praças na rota (255 = sem rota)
+// out/pedagio-pracas/<slug>.bin: as praças de cada rota, em ordem de destino, como Uint16 = posição da praça
+// em pedagio.json (a quantidade por destino é o Uint8 do arquivo acima). Serve para conferir as praças que
+// mais pesam e, no futuro, para listar as praças na página.
 // E out/pedagio.json com as praças usadas e um resumo.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -130,6 +133,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
 
   const resumo = { pares: 0, comPedagio: 0, semTarifaCarro: 0, semTarifaEixo: 0, folga: [0, 0, 0], usoPraca: new Uint32Array(P) };
   mkdirSync(new URL('../out/pedagio/', import.meta.url), { recursive: true });
+  mkdirSync(new URL('../out/pedagio-pracas/', import.meta.url), { recursive: true });
 
   // 4) Uma origem: devolve o arquivo .bin dela. durs/dists = linha exata da matriz (segundos, metros).
   function calcular(origem, o, durs, dists, ap) {
@@ -137,7 +141,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
     const K = ordem.length;
     const idx = Int32Array.from(ordem), tA = Float64Array.from(ordem, (k) => ap.t[k]), mA = Float64Array.from(ordem, (k) => ap.m[k]);
     const buf = Buffer.alloc(N * 5);
-    const achadas = [];
+    const achadas = [], lista = [];
     for (let d = 0; d < N; d++) {
       const tab = durs[d], mab = dists[d];
       if (d === o) { buf.writeUInt16LE(0, d * 2); buf.writeUInt16LE(0, N * 2 + d * 2); buf[N * 4 + d] = 0; continue; }
@@ -165,6 +169,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         }
         if (repetida) continue;
         n++;
+        lista.push(achadas[i]);
         resumo.usoPraca[achadas[i]]++;
         carro = carro == null || pr.carro == null ? null : carro + pr.carro;
         eixo = eixo == null || pr.eixo == null ? null : eixo + pr.eixo;
@@ -178,6 +183,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       buf[N * 4 + d] = Math.min(254, n);
     }
     writeFileSync(new URL(`../out/pedagio/${origem.slug}.bin`, import.meta.url), buf);
+    writeFileSync(new URL(`../out/pedagio-pracas/${origem.slug}.bin`, import.meta.url), Buffer.from(Uint16Array.from(lista).buffer));
   }
 
   function finalizar() {

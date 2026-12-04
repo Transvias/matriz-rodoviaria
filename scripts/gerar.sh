@@ -47,6 +47,6 @@ docker rm -f osrm >/dev/null
 rm -rf out/pacote && mkdir -p out/pacote/matriz
 cp out/matriz/*.bin out/pacote/matriz/
 cp data/cidades.json out/pacote/
-if [ -d out/pedagio ]; then cp -r out/pedagio out/pacote/ && cp out/pedagio.json out/pacote/; fi
+if [ -d out/pedagio ]; then cp -r out/pedagio out/pedagio-pracas out/pacote/ && cp out/pedagio.json out/pacote/; fi
 tar -czf out/matriz.tar.gz -C out/pacote .
 ls -lh out/matriz.tar.gz
