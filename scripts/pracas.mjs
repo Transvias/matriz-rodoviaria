@@ -82,10 +82,11 @@ for (const l of linhas) {
 // (pórtico duplicado, praça desativada, cobrança que ainda não começou).
 // variavel "sim" = tarifa muda com horário/dia (a página avisa); grupo = pórticos que cobram uma vez só
 // por viagem (ex.: free flow por trecho): na mesma rota, conta só o primeiro do grupo.
-// Sem vírgula dentro dos campos.
+// isento_se = ids de praças separados por "|": se a rota passa por uma delas, este pórtico não cobra
+// (ex.: quem paga Arujá não paga o free flow da Dutra na Grande SP). Sem vírgula dentro dos campos.
 const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
   .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
-  .map((l) => { const [id, acao, carro, eixo, variavel, grupo, data, fonte] = l.split(',').map((v) => (v ?? '').trim()); return { id: Number(id), acao, carro, eixo, variavel, grupo, data, fonte }; });
+  .map((l) => { const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte] = l.split(',').map((v) => (v ?? '').trim()); return { id: Number(id), acao, carro, eixo, variavel, grupo, isento, data, fonte }; });
 const noMapa = pracas.length;
 let corrigidas = 0;
 for (const c of correcoes) {
@@ -98,6 +99,7 @@ for (const c of correcoes) {
   if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
   if (c.variavel === 'sim') pracas[k].variavel = true;
   if (c.grupo) pracas[k].grupo = c.grupo;
+  if (c.isento) pracas[k].isento_se = c.isento.split('|').map(Number).filter(Boolean);
   pracas[k].conferido = c.data || pracas[k].conferido;
   pracas[k].fonte = c.fonte || null;
 }

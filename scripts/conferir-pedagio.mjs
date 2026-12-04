@@ -59,7 +59,8 @@ async function pelaRota(o, d) {
   const nos = j.routes[0].legs.flatMap((l) => l.annotation.nodes);
   const geo = j.routes[0].geometry.coordinates;
   const achadas = [];
-  for (const id of new Set(nos)) {
+  const naRota = new Set(nos);
+  for (const id of naRota) {
     const p = porId.get(id);
     if (!p) continue;
     if (p.rumo != null) {
@@ -69,6 +70,7 @@ async function pelaRota(o, d) {
       const ida = k < geo.length - 1 ? rumoDe(geo[k], geo[k + 1]) : rumoDe(geo[k - 1], geo[k]);
       if (difAng(ida, p.rumo) > 60) continue;
     }
+    if (p.isento_se && p.isento_se.some((x) => naRota.has(x))) continue;
     if (achadas.some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000))) continue;
     achadas.push(p);
   }

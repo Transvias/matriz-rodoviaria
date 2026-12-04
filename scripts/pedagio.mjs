@@ -162,6 +162,8 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       let carro = 0, eixo = 0, n = 0, variavel = false;
       for (let i = 0; i < achadas.length; i++) {
         const pr = pracas[achadas[i]];
+        // Isento quando a rota passa por outra praça que já cobra o trecho (tabela de correções).
+        if (pr.isento_se && achadas.some((q) => pr.isento_se.includes(pracas[q].id))) continue;
         // Mesmo nome a menos de 5 km de uma praça já contada, ou mesmo grupo de cobrança (tabela de
         // correções): é a mesma cobrança.
         let repetida = false;
@@ -206,7 +208,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       fonte: 'Dados © colaboradores do OpenStreetMap (ODbL)',
       pracas: pracas.map((p, k) => ({
         id: p.id, nome: p.nome, operador: p.operador, tipo: p.tipo, lat: p.lat, lon: p.lon,
-        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), grupo: p.grupo || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
+        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), grupo: p.grupo || null, isento_se: p.isento_se || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
       })),
     };
     writeFileSync(new URL('../out/pedagio.json', import.meta.url), JSON.stringify(meta));
