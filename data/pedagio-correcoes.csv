@@ -30,6 +30,7 @@ osm_id,acao,carro,eixo,variavel,grupo,isento_se,data,fonte,obs
 13850398939,ignorar,,,,,,2026-12-04,https://eprparana.com.br/pedagio-eletronico/,Pórtico sem tarifa no mapa junto da praça Arapongas: mesma cobrança (pórtico 7 km 179) já contada
 13894298513,ignorar,,,,,,2026-12-04,https://eprparana.com.br/pedagio-eletronico/,Pórtico sem tarifa no mapa junto da praça Arapongas: mesma cobrança (pórtico 7 km 179) já contada
 14008460143,ignorar,,,,,,2026-12-04,https://eprparana.com.br/pedagio-eletronico/,Pórtico sem tarifa no mapa junto da praça Arapongas: mesma cobrança (pórtico 7 km 179) já contada
-12123238514,ignorar,,,,,,2026-12-04,,Nó sem nome/operador/tarifa em via urbana de Salvador; não há pedágio rodoviário nesse ponto (BR-324 cobra em Simões Filho)
+12123238514,ignorar,,,,,,2026-12-04,https://www.openstreetmap.org/node/12123238514,Cancela sem tarifa numa via de serviço coberta junto ao terminal do ferry São Joaquim (Salvador): passagem de ferry não é pedágio
 5937322035,ignorar,,,,,,2026-12-04,,Nó sem nome/operador/tarifa em Mossoró; o RN não tem rodovia pedagiada
 14293904215,ignorar,,,,,,2026-12-04,,Nó sem nome/operador/tarifa em Mossoró; o RN não tem rodovia pedagiada
+5122408700,ignorar,,,,,,2026-12-04,https://www.openstreetmap.org/node/5122408700,Balsa Santos-Guarujá: passagem de balsa não é pedágio
