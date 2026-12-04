@@ -77,12 +77,33 @@ for (const l of linhas) {
   });
 }
 
+// Correções conferidas na fonte (site da concessionária, ARTESP, ANTT): data/pedagio-correcoes.csv.
+// acao "tarifa" troca carro/eixo (vazio = mantém o do mapa); "ignorar" tira a praça do cálculo
+// (pórtico duplicado, praça desativada, cobrança que ainda não começou).
+const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
+  .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
+  .map((l) => { const [id, acao, carro, eixo, data, fonte] = l.split(','); return { id: Number(id), acao: acao.trim(), carro, eixo, data, fonte }; });
+const noMapa = pracas.length;
+let corrigidas = 0;
+for (const c of correcoes) {
+  const k = pracas.findIndex((p) => p.id === c.id);
+  if (k < 0) { console.log(`::warning::Correção para a praça ${c.id}, que não está mais no mapa.`); continue; }
+  corrigidas++;
+  if (c.acao === 'ignorar') { pracas.splice(k, 1); continue; }
+  const num = (v) => (v != null && v.trim() !== '' ? Number(v.replace(',', '.')) : null);
+  if (num(c.carro) != null) pracas[k].carro = num(c.carro);
+  if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
+  pracas[k].conferido = c.data || pracas[k].conferido;
+  pracas[k].fonte = c.fonte || null;
+}
+
 mkdirSync(new URL('../out/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../out/pracas.json', import.meta.url), JSON.stringify(pracas));
 
 const texto = [
-  `${pracas.length} praças/pórticos no OSM`,
-  `${pracas.length - semTarifa} com tarifa de carro, ${pracas.length - semEixo} com tarifa por eixo`,
+  `${noMapa} praças/pórticos no OSM (${noMapa - pracas.length} ignoradas pelas correções)`,
+  `${noMapa - semTarifa} com tarifa de carro, ${noMapa - semEixo} com tarifa por eixo (antes das correções)`,
+  `${corrigidas} correções aplicadas de data/pedagio-correcoes.csv`,
   `${pracas.filter((p) => p.direcao != null).length} com direção em graus/rumo, ${rumoTexto} com direção em texto (ignorada)`,
   ruins.length ? `charge que não entendi (${ruins.length}): ${ruins.slice(0, 15).join(' | ')}` : 'todas as tags charge foram entendidas',
 ].join('\n');
