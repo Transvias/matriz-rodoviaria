@@ -55,11 +55,15 @@ jobs:
             w/route=ferry \
             r/type=restriction -o vias.osm.pbf
           # Praças de pedágio e pórticos de free flow, com a tarifa da tag charge (ver scripts/pracas.mjs).
+          # Se algo do pedágio falhar, a matriz segue sem pedágio.
           osmium fileinfo -g header.option.osmosis_replication_timestamp brasil.osm.pbf > osm_data.txt || true
-          osmium tags-filter brasil.osm.pbf n/barrier=toll_booth n/highway=toll_gantry -R -o pracas.osm.pbf
-          osmium export pracas.osm.pbf -f geojsonseq -u type_id -x print_record_separator=false -o pracas.geojsonseq
-          rm brasil.osm.pbf pracas.osm.pbf && ls -lh
-          cd "$GITHUB_WORKSPACE" && PRACAS=/mnt/osm/pracas.geojsonseq node scripts/pracas.mjs
+          { osmium tags-filter brasil.osm.pbf n/barrier=toll_booth n/highway=toll_gantry -R -o pracas.osm.pbf \
+            && osmium export pracas.osm.pbf -f geojsonseq -u type_id -x print_record_separator=false -o pracas.geojsonseq; } \
+            || echo "::warning::Não deu para extrair as praças de pedágio."
+          rm -f brasil.osm.pbf pracas.osm.pbf && ls -lh
+          cd "$GITHUB_WORKSPACE" && rm -f out/pracas.json
+          [ -f /mnt/osm/pracas.geojsonseq ] && { PRACAS=/mnt/osm/pracas.geojsonseq node scripts/pracas.mjs \
+            || { echo "::warning::Leitura das praças falhou: matriz sem pedágio."; rm -f out/pracas.json; }; } || true
 
       - name: Preparar o OSRM
         run: |

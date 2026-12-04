@@ -38,14 +38,16 @@ function tarifas(tags) {
     (soFimDeSemana ? fds : out)[quem] = valor;
   }
   // Só fim de semana no mapa: usa esse. Senão, dia útil (sem misturar carro de dia útil com eixo de sábado).
-  const variavel = pico || (Object.keys(out).length > 0 && Object.keys(fds).length > 0);
+  // Só tarifa de fim de semana/feriado no mapa também é variável (vale num dia, não em outro).
+  const variavel = pico || Object.keys(fds).length > 0 || Object.keys(tags).some((k) => /^charge.*conditional/.test(k));
   if (!Object.keys(out).length) Object.assign(out, fds);
   // Também aparece como charge:motorcar=8.20 BRL.
   for (const [k, v] of Object.entries(tags)) {
     const m = k.match(/^charge:(.+)$/);
     if (!m || /conditional/.test(m[1])) continue;
-    const n = String(v).match(/(\d+(?:[.,]\d{1,2})?)/);
+    const n = String(v).trim().match(/^(?:BRL|R\$)?\s*(\d+(?:[.,]\d+)?)\s*(?:BRL|R\$)?$/i);
     if (n) out[m[1].toLowerCase().replace(/:/g, '/')] = Number(n[1].replace(',', '.'));
+    else ruins.push(`${k}=${v}`);
   }
   const pega = (chaves) => { for (const c of chaves) if (out[c] != null) return out[c]; return null; };
   return { carro: pega(CARRO), eixo: pega(EIXO), variavel, ruins };

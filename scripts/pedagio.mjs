@@ -6,9 +6,7 @@
 // Assim dá para fazer todos os pares, sem rodar uma rota por par.
 //
 // Praças com sentido (tag direction do OSM) entram com "bearings" no OSRM: só contam quando a rota
-// passa por elas naquele sentido. Praças de mesmo nome a menos de 5 km uma da outra na mesma rota
-// (pórticos de free flow duplicados no mapa), ou quaisquer duas a menos de 500 m (cabines de faixas
-// paralelas da mesma praça), contam uma vez só.
+// passa por elas naquele sentido. Repetidas e isentas: ver scripts/pedagio-regras.mjs.
 //
 // Saída por cidade de origem: out/pedagio/<slug>.bin, com N = número de cidades, little-endian:
 //   N x Uint16 = pedágio de carro na rota, em centavos               \  0xFFFF = sem rota, alguma praça da
@@ -22,6 +20,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { cobradas } from './pedagio-regras.mjs';
 
 const SEM = 0xffff;
 const TOL_S = Number(process.env.PEDAGIO_TOL_S) || 1.5; // segundos
@@ -30,15 +29,9 @@ const ENCAIXE_M = 5;          // a praça precisa estar a até 5 m de uma via ro
 const ABERTURA = 45;          // graus de tolerância no sentido da praça
 const BLOCO_P = 250, BLOCO_C = 400;
 
-const metros = (a, b) => {
-  const r = (x) => (x * Math.PI) / 180;
-  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-};
 // Cidades com 5 casas, igual a scripts/matriz.mjs (o encaixe na malha precisa ser o mesmo da matriz).
 const ponto = (c) => (c.slug ? `${c.lon.toFixed(5)},${c.lat.toFixed(5)}` : `${c.lon.toFixed(7)},${c.lat.toFixed(7)}`);
 const seq = (de, n) => Array.from({ length: n }, (_, k) => de + k).join(';');
-const chaveNome = (p) => p.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export async function prepararPedagio({ OSRM, cidades, saida }) {
   const arqPracas = new URL('../out/pracas.json', import.meta.url);
@@ -54,7 +47,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         if (j.code !== 'Ok') throw new Error(`${j.code}: ${j.message}`);
         return j;
       } catch (e) {
-        if (tentativa >= 3) throw e;
+        if (tentativa >= 6) throw e;
         await new Promise((ok) => setTimeout(ok, 2000 * tentativa));
       }
     }
@@ -98,7 +91,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       else if (t[outra[0]] <= ENCAIXE_M) { rumo = outra[1] % 360; contraditas++; }
       else { foraDaVia++; descartadas.push(p.id); return; }
     }
-    pracas.push({ ...p, rumo, chave: chaveNome(p) });
+    pracas.push({ ...p, rumo, k: pracas.length });
   });
   const P = pracas.length;
   const rumos = (lista) => lista.map((p) => (p.rumo == null ? '' : `${Math.round(p.rumo)},${ABERTURA}`));
@@ -161,27 +154,14 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         achadas.push(p);
         resumo.folga[Math.abs(folga) <= 0.5 ? 0 : Math.abs(folga) <= 1.5 ? 1 : 2]++;
       }
-      let carro = 0, eixo = 0, n = 0, variavel = false;
+      let carro = 0, eixo = 0, variavel = false;
       const inicioLista = lista.length;
-      for (let i = 0; i < achadas.length; i++) {
-        const pr = pracas[achadas[i]];
-        // Isento quando a rota passa por outra praça que já cobra o trecho (tabela de correções).
-        if (pr.isento_se && achadas.some((q) => pr.isento_se.includes(pracas[q].id))) continue;
-        // Mesmo nome a menos de 5 km de uma praça já contada, ou mesmo grupo de cobrança (tabela de
-        // correções): é a mesma cobrança.
-        let repetida = false;
-        for (let j = 0; j < i && !repetida; j++) {
-          const q = pracas[achadas[j]];
-          if (pr.grupo && q.grupo === pr.grupo) repetida = true;
-          else if (pr.chave && q.chave === pr.chave && metros(q, pr) < 5000) repetida = true;
-          // Cabines de faixas paralelas da mesma praça (empatam no tempo): uma cobrança só.
-          else if (metros(q, pr) < 500) repetida = true;
-        }
-        if (repetida) continue;
-        n++;
-        lista.push(achadas[i]);
+      const cobra = cobradas(achadas.map((k) => pracas[k]));
+      const n = cobra.length;
+      for (const pr of cobra) {
+        lista.push(pr.k);
         if (pr.variavel) variavel = true;
-        resumo.usoPraca[achadas[i]]++;
+        resumo.usoPraca[pr.k]++;
         carro = carro == null || pr.carro == null ? null : carro + pr.carro;
         eixo = eixo == null || pr.eixo == null ? null : eixo + pr.eixo;
       }

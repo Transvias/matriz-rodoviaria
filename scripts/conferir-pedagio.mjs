@@ -3,6 +3,7 @@
 // (o nó da praça está na lista de nós da rota, no sentido certo). Precisa do OSRM no ar.
 
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { cobradas, metros } from './pedagio-regras.mjs';
 
 const OSRM = process.env.OSRM_URL || 'http://127.0.0.1:5000';
 const cidades = JSON.parse(readFileSync(new URL('../data/cidades.json', import.meta.url), 'utf8'));
@@ -19,11 +20,6 @@ const avisar = (titulo, texto) => {
   console.log(`== ${titulo}\n${texto}`);
   if (process.env.GITHUB_ACTIONS) console.log(`::notice title=${titulo}::${texto.replace(/%/g, '%25').replace(/\n/g, '%0A')}`);
 };
-const metros = (a, b) => {
-  const r = (x) => (x * Math.PI) / 180;
-  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-};
 const rumoDe = (a, b) => {
   const r = (x) => (x * Math.PI) / 180;
   const y = Math.sin(r(b[0] - a[0])) * Math.cos(r(b[1]));
@@ -31,7 +27,6 @@ const rumoDe = (a, b) => {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 };
 const difAng = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-const chave = (p) => p.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function lerBin(slug, destino) {
   const b = readFileSync(new URL(`${slug}.bin`, dir)), j = idx[destino];
@@ -58,8 +53,7 @@ async function pelaRota(o, d) {
   if (j.code !== 'Ok') return null;
   const nos = j.routes[0].legs.flatMap((l) => l.annotation.nodes);
   const geo = j.routes[0].geometry.coordinates;
-  // Mesmo critério de scripts/pedagio.mjs: praças no sentido certo, na ordem da rota; isentas e repetidas
-  // (comparando com todas as achadas antes) ficam fora.
+  // Praças no sentido certo, na ordem da rota; quais cobram: mesmas regras do cálculo (pedagio-regras.mjs).
   const naRota = new Set(nos), achadas = [];
   for (const id of naRota) {
     const p = porId.get(id);
@@ -73,10 +67,7 @@ async function pelaRota(o, d) {
     }
     achadas.push(p);
   }
-  const contadas = achadas.filter((p, i) => {
-    if (p.isento_se && p.isento_se.some((x) => naRota.has(x))) return false;
-    return !achadas.slice(0, i).some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000) || metros(q, p) < 500);
-  });
+  const contadas = cobradas(achadas);
   const soma = (k) => (contadas.some((p) => p[k] == null) ? null : Math.round(contadas.reduce((s, p) => s + p[k], 0) * 100) / 100);
   return { carro: soma('carro'), eixo: soma('eixo'), n: contadas.length, pracas: contadas.map((p) => `${p.nome || p.id} ${p.carro ?? '?'}`) };
 }

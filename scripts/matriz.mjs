@@ -98,7 +98,9 @@ for (let k = 0; k < pendentes.length; k += LOTE) {
 }
 console.log(`Pronto. Pares sem rota: ${semRota}.`);
 if (pedagio) {
-  const r = pedagio.finalizar();
-  console.log(JSON.stringify(r));
-  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Pedágio::${JSON.stringify(r)}`);
+  try {
+    const r = pedagio.finalizar();
+    console.log(JSON.stringify(r));
+    if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Pedágio::${JSON.stringify(r)}`);
+  } catch (e) { semPedagio(e); }
 }
