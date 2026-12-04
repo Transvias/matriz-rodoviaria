@@ -5,7 +5,7 @@
 #
 #   OSM_DIR=/mnt/osm SO=osasco-sp,campinas-sp scripts/gerar.sh
 #
-# Saída: out/matriz.tar.gz (matriz/<slug>.bin + cidades.json).
+# Saída: out/matriz.tar.gz (matriz/<slug>.bin + cidades.json + pedagio/<slug>.bin + pedagio.json).
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,7 +20,11 @@ osmium tags-filter "$OSM_DIR/brasil.osm.pbf" \
   w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,road,service \
   w/route=ferry \
   r/type=restriction -o "$OSM_DIR/vias.osm.pbf" --overwrite
-rm "$OSM_DIR/brasil.osm.pbf"
+osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_DIR/brasil.osm.pbf" > "$OSM_DIR/osm_data.txt" || true
+osmium tags-filter "$OSM_DIR/brasil.osm.pbf" n/barrier=toll_booth n/highway=toll_gantry -R -o "$OSM_DIR/pracas.osm.pbf" --overwrite
+osmium export "$OSM_DIR/pracas.osm.pbf" -f geojsonseq -u type_id -x print_record_separator=false -o "$OSM_DIR/pracas.geojsonseq" --overwrite
+rm "$OSM_DIR/brasil.osm.pbf" "$OSM_DIR/pracas.osm.pbf"
+PRACAS="$OSM_DIR/pracas.geojsonseq" node scripts/pracas.mjs
 
 echo "== OSRM"
 free -h
@@ -35,12 +39,14 @@ for i in $(seq 1 120); do curl -sf "http://127.0.0.1:5000/route/v1/driving/-46.6
 
 echo "== Matriz"
 node scripts/cidades.mjs
-node scripts/matriz.mjs
+OSM_DATA=$(cat "$OSM_DIR/osm_data.txt" 2>/dev/null || true) node scripts/matriz.mjs
 node scripts/conferir.mjs
+node scripts/conferir-pedagio.mjs
 docker rm -f osrm >/dev/null
 
 rm -rf out/pacote && mkdir -p out/pacote/matriz
 cp out/matriz/*.bin out/pacote/matriz/
 cp data/cidades.json out/pacote/
+if [ -d out/pedagio ]; then cp -r out/pedagio out/pacote/ && cp out/pedagio.json out/pacote/; fi
 tar -czf out/matriz.tar.gz -C out/pacote .
 ls -lh out/matriz.tar.gz

@@ -10,6 +10,7 @@
 //            SO (lista de slugs separados por vírgula, para gerar só algumas origens).
 
 import { mkdirSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { prepararPedagio } from './pedagio.mjs';
 
 const OSRM = process.env.OSRM_URL || 'http://127.0.0.1:5000';
 const LOTE = Number(process.env.LOTE) || 25;
@@ -61,11 +62,15 @@ async function tabela(lote) {
   return { distances, durations };
 }
 
+// Pedágio junto (se houver out/pracas.json, ver scripts/pracas.mjs e scripts/pedagio.mjs).
+const pedagio = await prepararPedagio({ OSRM, cidades });
+
 const inicio = Date.now();
 let feitas = 0, semRota = 0;
 for (let k = 0; k < pendentes.length; k += LOTE) {
   const lote = pendentes.slice(k, k + LOTE);
   const j = await tabela(lote);
+  const ap = pedagio && await pedagio.deOrigens(lote);
   lote.forEach((c, n) => {
     const buf = Buffer.alloc(N * 4);
     for (let d = 0; d < N; d++) {
@@ -76,9 +81,15 @@ for (let k = 0; k < pendentes.length; k += LOTE) {
       buf.writeUInt16LE(min, N * 2 + d * 2);
     }
     writeFileSync(new URL(`${c.slug}.bin`, saida), buf);
+    if (pedagio) pedagio.calcular(c, c.i, j.durations[n], j.distances[n], ap[n]);
   });
   feitas += lote.length;
   const seg = (Date.now() - inicio) / 1000;
   console.log(`${feitas}/${pendentes.length} origens, ${seg.toFixed(0)} s, faltam ~${((seg / feitas) * (pendentes.length - feitas) / 60).toFixed(0)} min`);
 }
 console.log(`Pronto. Pares sem rota: ${semRota}.`);
+if (pedagio) {
+  const r = pedagio.finalizar();
+  console.log(JSON.stringify(r));
+  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Pedágio::${JSON.stringify(r)}`);
+}

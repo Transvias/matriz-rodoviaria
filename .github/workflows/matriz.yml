@@ -5,6 +5,7 @@
 #
 # Mapa: OpenStreetMap via Geofabrik (licença ODbL: a página precisa citar "© OpenStreetMap contributors").
 # Roteador: OSRM, perfil de carro, algoritmo MLD.
+# Pedágio: calculado junto, para todos os pares, com as praças e tarifas do OSM (scripts/pedagio.mjs).
 
 name: Gerar matriz
 
@@ -53,7 +54,12 @@ jobs:
             w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,road,service \
             w/route=ferry \
             r/type=restriction -o vias.osm.pbf
-          rm brasil.osm.pbf && ls -lh
+          # Praças de pedágio e pórticos de free flow, com a tarifa da tag charge (ver scripts/pracas.mjs).
+          osmium fileinfo -g header.option.osmosis_replication_timestamp brasil.osm.pbf > osm_data.txt || true
+          osmium tags-filter brasil.osm.pbf n/barrier=toll_booth n/highway=toll_gantry -R -o pracas.osm.pbf
+          osmium export pracas.osm.pbf -f geojsonseq -u type_id -x print_record_separator=false -o pracas.geojsonseq
+          rm brasil.osm.pbf pracas.osm.pbf && ls -lh
+          cd "$GITHUB_WORKSPACE" && PRACAS=/mnt/osm/pracas.geojsonseq node scripts/pracas.mjs
 
       - name: Preparar o OSRM
         run: |
@@ -75,15 +81,18 @@ jobs:
         env:
           SO: ${{ inputs.so }}
         run: |
+          export OSM_DATA=$(cat /mnt/osm/osm_data.txt 2>/dev/null || true)
           node scripts/cidades.mjs
           node scripts/matriz.mjs
           node scripts/conferir.mjs
+          node scripts/conferir-pedagio.mjs
 
       - name: Empacotar
         run: |
           mkdir -p out/pacote/matriz
           cp out/matriz/*.bin out/pacote/matriz/
           cp data/cidades.json out/pacote/
+          if [ -d out/pedagio ]; then cp -r out/pedagio out/pacote/ && cp out/pedagio.json out/pacote/; fi
           tar -czf out/matriz.tar.gz -C out/pacote .
           ls -lh out/matriz.tar.gz
 

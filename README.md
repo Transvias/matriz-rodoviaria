@@ -25,10 +25,20 @@ Refazer a cada 6 a 12 meses, ou quando abrir uma rodovia importante.
 | `scripts/cidades.mjs` | Gera `data/cidades.json` com o slug no formato do portal (`santa-barbara-doeste-sp`) |
 | `scripts/matriz.mjs` | Pergunta ao OSRM e grava `out/matriz/<slug>.bin`, um arquivo por cidade de origem |
 | `scripts/conferir.mjs` | Imprime pares conhecidos e conta valores suspeitos |
+| `scripts/pracas.mjs` | Lê as praças de pedágio do OSM (`barrier=toll_booth`, `highway=toll_gantry`) e a tarifa da tag `charge` |
+| `scripts/pedagio.mjs` | Calcula, junto com a matriz, o pedágio de cada par (usado por `matriz.mjs`) |
+| `scripts/conferir-pedagio.mjs` | Compara o pedágio calculado com rotas do OSRM para uma amostra de pares |
 
 Formato de cada `<slug>.bin` (N = número de cidades, na ordem de `cidades.json`), little-endian:
 N valores `Uint16` com a distância em km, depois N valores `Uint16` com o tempo em minutos.
 `0xFFFF` = sem rota. São ~22 KB por cidade.
+
+Pedágio, em `pedagio/<slug>.bin` (mesma ordem): N `Uint16` com o pedágio de carro em décimos de real,
+N `Uint16` com o pedágio por eixo de caminhão em décimos de real e N `Uint8` com o número de praças.
+`0xFFFF` = sem rota ou alguma praça da rota sem essa tarifa no mapa; 255 praças = sem rota. Uma praça conta
+quando ir da origem até ela e dela ao destino leva o mesmo tempo e a mesma distância que a rota direta; praças
+com a tag `direction` só contam no sentido certo. `pedagio.json` traz as praças usadas e um resumo. É uma
+estimativa: a tarifa é a que está no OpenStreetMap.
 
 Para rodar localmente com um OSRM já no ar:
 
