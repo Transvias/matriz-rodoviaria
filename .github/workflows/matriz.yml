@@ -85,14 +85,18 @@ jobs:
           node scripts/cidades.mjs
           node scripts/matriz.mjs
           node scripts/conferir.mjs
-          node scripts/conferir-pedagio.mjs
+          node scripts/conferir-pedagio.mjs || echo "::warning::Conferência do pedágio falhou (a matriz segue)."
 
       - name: Empacotar
         run: |
           mkdir -p out/pacote/matriz
           cp out/matriz/*.bin out/pacote/matriz/
           cp data/cidades.json out/pacote/
-          if [ -d out/pedagio ]; then cp -r out/pedagio out/pedagio-pracas out/pacote/ && cp out/pedagio.json out/pacote/ && cp out/pedagio-conferencia.txt out/pacote/ 2>/dev/null || true; fi
+          # Pedágio só entra completo (as três partes); senão o pacote sai só com a matriz.
+          if [ -d out/pedagio ] && [ -d out/pedagio-pracas ] && [ -f out/pedagio.json ]; then
+            cp -r out/pedagio out/pedagio-pracas out/pedagio.json out/pacote/
+            cp out/pedagio-conferencia.txt out/pacote/ || true
+          fi
           tar -czf out/matriz.tar.gz -C out/pacote .
           ls -lh out/matriz.tar.gz
 

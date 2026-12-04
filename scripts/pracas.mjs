@@ -20,26 +20,32 @@ const RUMOS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, 
 // "8.20BRL/motorcar", "8,20 BRL/motorcar", "BRL 8.20/motorcar", "85.00BRL motorcar" -> { motorcar: 8.2 }.
 // Tarifa por dia ("Mo-Fr 9.80BRL/motorcar;Sa-Su 14.70BRL/motorcar"): vale a de dia útil, e a praça fica
 // marcada como tarifa variável.
+// Partes com horário ("06:00-09:00") ou condição ("@ (...)") são tarifa de pico: não entram no valor,
+// mas marcam a praça como variável.
+const CONHECIDOS = new Set([...CARRO, ...EIXO, 'motorcycle', 'hgv', 'bus', 'goods', 'truck', 'moped', 'mofa', 'bicycle', 'motorcar/axle', 'trailer', 'caravan']);
 function tarifas(tags) {
   const out = {}, fds = {}, ruins = [];
+  let pico = false;
   const partes = String(tags.charge || '').split(';').map((s) => s.trim()).filter(Boolean);
   for (const p of partes) {
+    if (/@|\d{1,2}:\d{2}/.test(p)) { pico = true; continue; }
     const m = p.match(/^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)[A-Za-z,\- ]*?)\s+)?(?:BRL|R\$)?\s*(\d+(?:[.,]\d+)?)\s*(?:BRL|R\$)?\s*(?:[\/\s]\s*(.+))?$/i);
     if (!m) { ruins.push(p); continue; }
     const valor = Number(m[2].replace(',', '.'));
     const quem = (m[3] || 'vehicle').trim().toLowerCase().replace(/\s+/g, '');
+    if (!CONHECIDOS.has(quem)) { ruins.push(p); continue; }
     const soFimDeSemana = m[1] && /^(Sa|Su|PH)/i.test(m[1]) && !/Mo|Tu|We|Th|Fr/i.test(m[1]);
     (soFimDeSemana ? fds : out)[quem] = valor;
   }
   // Só fim de semana no mapa: usa esse. Senão, dia útil (sem misturar carro de dia útil com eixo de sábado).
-  const variavel = Object.keys(out).length > 0 && Object.keys(fds).length > 0;
+  const variavel = pico || (Object.keys(out).length > 0 && Object.keys(fds).length > 0);
   if (!Object.keys(out).length) Object.assign(out, fds);
   // Também aparece como charge:motorcar=8.20 BRL.
   for (const [k, v] of Object.entries(tags)) {
     const m = k.match(/^charge:(.+)$/);
-    if (!m || m[1] === 'conditional') continue;
+    if (!m || /conditional/.test(m[1])) continue;
     const n = String(v).match(/(\d+(?:[.,]\d{1,2})?)/);
-    if (n) out[m[1].toLowerCase()] = Number(n[1].replace(',', '.'));
+    if (n) out[m[1].toLowerCase().replace(/:/g, '/')] = Number(n[1].replace(',', '.'));
   }
   const pega = (chaves) => { for (const c of chaves) if (out[c] != null) return out[c]; return null; };
   return { carro: pega(CARRO), eixo: pega(EIXO), variavel, ruins };
@@ -92,6 +98,7 @@ let corrigidas = 0;
 for (const c of correcoes) {
   const k = pracas.findIndex((p) => p.id === c.id);
   if (k < 0) { console.log(`::warning::Correção para a praça ${c.id}, que não está mais no mapa.`); continue; }
+  if (c.acao !== 'ignorar' && c.acao !== 'tarifa') { console.log(`::warning::Correção da praça ${c.id} com ação desconhecida "${c.acao}" (use tarifa ou ignorar).`); continue; }
   corrigidas++;
   if (c.acao === 'ignorar') { pracas.splice(k, 1); continue; }
   const num = (v) => (v != null && v.trim() !== '' ? Number(v.replace(',', '.')) : null);

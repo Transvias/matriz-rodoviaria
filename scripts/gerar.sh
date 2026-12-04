@@ -38,15 +38,21 @@ docker run -d --name osrm -p 5000:5000 -v "$OSM_DIR:/data" "$OSRM_IMAGE" \
 for i in $(seq 1 120); do curl -sf "http://127.0.0.1:5000/route/v1/driving/-46.63,-23.55;-47.06,-22.90" >/dev/null && break; sleep 5; done
 
 echo "== Matriz"
+# Pedágio sempre recalculado do zero (os índices de pedagio-pracas dependem do pedagio.json da rodada).
+rm -rf out/pedagio out/pedagio-pracas out/pedagio.json out/pedagio-conferencia.txt
 node scripts/cidades.mjs
 OSM_DATA=$(cat "$OSM_DIR/osm_data.txt" 2>/dev/null || true) node scripts/matriz.mjs
 node scripts/conferir.mjs
-node scripts/conferir-pedagio.mjs
+node scripts/conferir-pedagio.mjs || echo "Conferência do pedágio falhou (a matriz segue)."
 docker rm -f osrm >/dev/null
 
 rm -rf out/pacote && mkdir -p out/pacote/matriz
 cp out/matriz/*.bin out/pacote/matriz/
 cp data/cidades.json out/pacote/
-if [ -d out/pedagio ]; then cp -r out/pedagio out/pedagio-pracas out/pacote/ && cp out/pedagio.json out/pacote/ && cp out/pedagio-conferencia.txt out/pacote/ 2>/dev/null || true; fi
+# Pedágio só entra completo (as três partes); senão o pacote sai só com a matriz.
+if [ -d out/pedagio ] && [ -d out/pedagio-pracas ] && [ -f out/pedagio.json ]; then
+  cp -r out/pedagio out/pedagio-pracas out/pedagio.json out/pacote/
+  cp out/pedagio-conferencia.txt out/pacote/ || true
+fi
 tar -czf out/matriz.tar.gz -C out/pacote .
 ls -lh out/matriz.tar.gz

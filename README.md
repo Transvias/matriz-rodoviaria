@@ -33,9 +33,11 @@ Formato de cada `<slug>.bin` (N = número de cidades, na ordem de `cidades.json`
 N valores `Uint16` com a distância em km, depois N valores `Uint16` com o tempo em minutos.
 `0xFFFF` = sem rota. São ~22 KB por cidade.
 
-Pedágio, em `pedagio/<slug>.bin` (mesma ordem): N `Uint16` com o pedágio de carro em décimos de real,
-N `Uint16` com o pedágio por eixo de caminhão em décimos de real e N `Uint8` com o número de praças.
-`0xFFFF` = sem rota ou alguma praça da rota sem essa tarifa no mapa; 255 praças = sem rota. Uma praça conta
+Pedágio, em `pedagio/<slug>.bin` (mesma ordem): N `Uint16` com o pedágio de carro em centavos,
+N `Uint16` com o pedágio por eixo de caminhão em centavos e N `Uint8` com o número de praças (+128 se
+alguma praça tem tarifa que muda com horário ou dia). `0xFFFF` = sem rota, alguma praça da rota sem essa
+tarifa no mapa ou total acima de R$ 655; 255 = sem rota. `pedagio-pracas/<slug>.bin` lista as praças de
+cada rota (posição em `pedagio.json`). Correções conferidas na fonte ficam em `data/pedagio-correcoes.csv`. Uma praça conta
 quando ir da origem até ela e dela ao destino leva o mesmo tempo e a mesma distância que a rota direta; praças
 com a tag `direction` só contam no sentido certo. `pedagio.json` traz as praças usadas e um resumo. É uma
 estimativa: a tarifa é a que está no OpenStreetMap.

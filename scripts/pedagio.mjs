@@ -11,8 +11,8 @@
 // paralelas da mesma praça), contam uma vez só.
 //
 // Saída por cidade de origem: out/pedagio/<slug>.bin, com N = número de cidades, little-endian:
-//   N x Uint16 = pedágio de carro na rota, em décimos de real          \  0xFFFF = sem rota, ou alguma
-//   N x Uint16 = pedágio por eixo de caminhão na rota, em décimos       /  praça da rota sem essa tarifa
+//   N x Uint16 = pedágio de carro na rota, em centavos               \  0xFFFF = sem rota, alguma praça da
+//   N x Uint16 = pedágio por eixo de caminhão na rota, em centavos    /  rota sem essa tarifa, ou acima de R$ 655
 //   N x Uint8  = número de praças na rota (até 126), + 128 se alguma tem tarifa variável (horário/dia);
 //                255 = sem rota
 // out/pedagio-pracas/<slug>.bin: as praças de cada rota, em ordem de destino, como Uint16 = posição da praça
@@ -85,17 +85,18 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
   const convencao = soOposto >= soIgual ? 'oposto' : 'igual';
   const pracas = [];
   let foraDaVia = 0, contraditas = 0;
+  const descartadas = [];
   todas.forEach((p, k) => {
     const t = testes[k];
     let rumo = null;
     if (t.livre != null) {
-      if (t.livre > ENCAIXE_M) { foraDaVia++; return; }
+      if (t.livre > ENCAIXE_M) { foraDaVia++; descartadas.push(p.id); return; }
     } else {
       const pref = convencao === 'oposto' ? ['oposto', p.direcao + 180] : ['igual', p.direcao];
       const outra = convencao === 'oposto' ? ['igual', p.direcao] : ['oposto', p.direcao + 180];
       if (t[pref[0]] <= ENCAIXE_M) rumo = pref[1] % 360;
       else if (t[outra[0]] <= ENCAIXE_M) { rumo = outra[1] % 360; contraditas++; }
-      else { foraDaVia++; return; }
+      else { foraDaVia++; descartadas.push(p.id); return; }
     }
     pracas.push({ ...p, rumo, chave: chaveNome(p) });
   });
@@ -161,6 +162,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         resumo.folga[Math.abs(folga) <= 0.5 ? 0 : Math.abs(folga) <= 1.5 ? 1 : 2]++;
       }
       let carro = 0, eixo = 0, n = 0, variavel = false;
+      const inicioLista = lista.length;
       for (let i = 0; i < achadas.length; i++) {
         const pr = pracas[achadas[i]];
         // Isento quando a rota passa por outra praça que já cobra o trecho (tabela de correções).
@@ -183,12 +185,14 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
         carro = carro == null || pr.carro == null ? null : carro + pr.carro;
         eixo = eixo == null || pr.eixo == null ? null : eixo + pr.eixo;
       }
+      // Mais de 126 praças não cabe no byte de contagem: lista cortada e valor desconhecido (nunca aconteceu).
+      if (n > 126) { lista.length = inicioLista + 126; carro = null; eixo = null; }
       if (n) resumo.comPedagio++;
       if (carro == null) resumo.semTarifaCarro++;
       if (eixo == null) resumo.semTarifaEixo++;
-      const dec = (v) => (v == null ? SEM : Math.min(SEM - 1, Math.round(v * 10)));
-      buf.writeUInt16LE(dec(carro), d * 2);
-      buf.writeUInt16LE(dec(eixo), N * 2 + d * 2);
+      const cent = (v) => (v == null || Math.round(v * 100) >= SEM ? SEM : Math.round(v * 100));
+      buf.writeUInt16LE(cent(carro), d * 2);
+      buf.writeUInt16LE(cent(eixo), N * 2 + d * 2);
       buf[N * 4 + d] = Math.min(126, n) + (variavel ? 128 : 0);
     }
     writeFileSync(new URL(`../out/pedagio/${origem.slug}.bin`, import.meta.url), buf);
@@ -203,7 +207,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       cidades_hash: createHash('sha256').update(cidades.map((c) => c.slug).join('\n')).digest('hex').slice(0, 16),
       convencao_direction: convencao,
       tolerancia: { segundos: TOL_S, metros: TOL_M },
-      pracas_osm: todas.length, pracas_usadas: P, fora_da_via: foraDaVia, sentido_contraditorio: contraditas,
+      pracas_osm: todas.length, pracas_usadas: P, fora_da_via: foraDaVia, fora_da_via_ids: descartadas, sentido_contraditorio: contraditas,
       decisao_sentido: { so_igual: soIgual, so_oposto: soOposto },
       pares: resumo.pares, com_pedagio: resumo.comPedagio,
       sem_tarifa_carro: resumo.semTarifaCarro, sem_tarifa_eixo: resumo.semTarifaEixo,

@@ -35,7 +35,7 @@ const chave = (p) => p.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase
 
 function lerBin(slug, destino) {
   const b = readFileSync(new URL(`${slug}.bin`, dir)), j = idx[destino];
-  const v = (x) => (x === 0xffff ? null : x / 10);
+  const v = (x) => (x === 0xffff ? null : x / 100);
   // Praças da rota pela tabela (pedagio-pracas/<slug>.bin, na ordem dos destinos).
   let pracas = [];
   const arq = new URL(`../out/pedagio-pracas/${slug}.bin`, import.meta.url);
@@ -58,8 +58,9 @@ async function pelaRota(o, d) {
   if (j.code !== 'Ok') return null;
   const nos = j.routes[0].legs.flatMap((l) => l.annotation.nodes);
   const geo = j.routes[0].geometry.coordinates;
-  const achadas = [];
-  const naRota = new Set(nos);
+  // Mesmo critério de scripts/pedagio.mjs: praças no sentido certo, na ordem da rota; isentas e repetidas
+  // (comparando com todas as achadas antes) ficam fora.
+  const naRota = new Set(nos), achadas = [];
   for (const id of naRota) {
     const p = porId.get(id);
     if (!p) continue;
@@ -70,12 +71,14 @@ async function pelaRota(o, d) {
       const ida = k < geo.length - 1 ? rumoDe(geo[k], geo[k + 1]) : rumoDe(geo[k - 1], geo[k]);
       if (difAng(ida, p.rumo) > 60) continue;
     }
-    if (p.isento_se && p.isento_se.some((x) => naRota.has(x))) continue;
-    if (achadas.some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000) || metros(q, p) < 500)) continue;
     achadas.push(p);
   }
-  const soma = (k) => (achadas.some((p) => p[k] == null) ? null : Math.round(achadas.reduce((s, p) => s + p[k], 0) * 10) / 10);
-  return { carro: soma('carro'), eixo: soma('eixo'), n: achadas.length, pracas: achadas.map((p) => `${p.nome || p.id} ${p.carro ?? '?'}`) };
+  const contadas = achadas.filter((p, i) => {
+    if (p.isento_se && p.isento_se.some((x) => naRota.has(x))) return false;
+    return !achadas.slice(0, i).some((q) => (p.grupo && q.grupo === p.grupo) || (chave(q) && chave(q) === chave(p) && metros(q, p) < 5000) || metros(q, p) < 500);
+  });
+  const soma = (k) => (contadas.some((p) => p[k] == null) ? null : Math.round(contadas.reduce((s, p) => s + p[k], 0) * 100) / 100);
+  return { carro: soma('carro'), eixo: soma('eixo'), n: contadas.length, pracas: contadas.map((p) => `${p.nome || p.id} ${p.carro ?? '?'}`) };
 }
 
 // Amostra fixa (mesma a cada rodada): 15 destinos por origem, sorteio com semente.
@@ -95,7 +98,9 @@ const conhecidos = [
 let iguais = 0, perto = 0, total = 0;
 const difs = [];
 for (const [o, d] of [...conhecidos, ...pares]) {
-  const t = lerBin(o, d), r = await pelaRota(o, d);
+  const t = lerBin(o, d);
+  let r = null;
+  try { r = await pelaRota(o, d); } catch (e) { console.log(`rota ${o} -> ${d} falhou: ${e.message}`); }
   if (!r) continue;
   total++;
   const ok = t.carro === r.carro && t.n === r.n;
