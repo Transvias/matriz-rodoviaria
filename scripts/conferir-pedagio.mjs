@@ -100,6 +100,7 @@ const conhecidos = [
   ['sao-paulo-sp', 'rio-de-janeiro-rj'], ['rio-de-janeiro-rj', 'sao-paulo-sp'], ['sao-paulo-sp', 'brasilia-df'],
   ['sao-paulo-sp', 'curitiba-pr'], ['sao-paulo-sp', 'belo-horizonte-mg'], ['campinas-sp', 'sao-paulo-sp'],
   ['sao-paulo-sp', 'santos-sp'], ['curitiba-pr', 'florianopolis-sc'], ['belo-horizonte-mg', 'rio-de-janeiro-rj'],
+  ['goiania-go', 'rio-verde-go'], ['campo-novo-do-parecis-mt', 'sapezal-mt'],
 ].filter(([o]) => origens.includes(o));
 
 let iguais = 0, perto = 0, total = 0;
