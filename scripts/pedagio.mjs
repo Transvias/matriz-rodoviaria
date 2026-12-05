@@ -197,7 +197,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       fonte: 'Dados © colaboradores do OpenStreetMap (ODbL)',
       pracas: pracas.map((p, k) => ({
         id: p.id, nome: p.nome, operador: p.operador, tipo: p.tipo, lat: p.lat, lon: p.lon,
-        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), grupo: p.grupo || null, isento_se: p.isento_se || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
+        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), sem_valor: Boolean(p.sem_valor), grupo: p.grupo || null, isento_se: p.isento_se || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
       })),
     };
     writeFileSync(new URL('../out/pedagio.json', import.meta.url), JSON.stringify(meta));

@@ -17,7 +17,8 @@ const GENERICO = /^(pedagio|praca|praca de pedagio|pedagio free flow|free flow|p
 //   500 m (cabines de faixas paralelas): é uma cobrança só, e fica a de tarifa maior (desconhecida vence,
 //   para nunca subestimar);
 // - tarifa zero para carro e caminhão (cobrança suspensa ou concessão encerrada, ex.: Sapucaia na BR-393,
-//   antiga praça de Cristalina na BR-040): não conta como praça.
+//   antiga praça de Cristalina na BR-040): não conta como praça. Praça sem_valor (cobra sem tarifa oficial)
+//   conta, com valor zero.
 export function cobradas(achadas) {
   const ids = new Set(achadas.map((p) => p.id));
   const out = [];
@@ -31,5 +32,5 @@ export function cobradas(achadas) {
     const q = out[k];
     if (q.carro != null && (p.carro == null || p.carro > q.carro)) out[k] = p;
   }
-  return out.filter((p) => !(p.carro === 0 && !p.eixo));
+  return out.filter((p) => p.sem_valor || !(p.carro === 0 && !p.eixo));
 }

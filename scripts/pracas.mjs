@@ -88,7 +88,7 @@ for (const l of linhas) {
 // Correções conferidas na fonte (site da concessionária, ARTESP, ANTT): data/pedagio-correcoes.csv.
 // acao "tarifa" troca carro/eixo (vazio = mantém o do mapa) e, se preenchidos, nome e operador; "ignorar" tira a praça do cálculo
 // (pórtico duplicado, praça desativada, cobrança que ainda não começou).
-// variavel "sim" = tarifa muda com horário/dia (a página avisa); grupo = pórticos que cobram uma vez só
+// variavel "sim" = tarifa muda com horário/dia (a página avisa); "sem_valor" = cobra sem tarifa oficial; grupo = pórticos que cobram uma vez só
 // por viagem (ex.: free flow por trecho): na mesma rota, conta só o primeiro do grupo.
 // isento_se = ids de praças separados por "|": se a rota passa por uma delas, este pórtico não cobra
 // (ex.: quem paga Arujá não paga o free flow da Dutra na Grande SP). Sem vírgula dentro dos campos.
@@ -137,6 +137,9 @@ for (const c of correcoes) {
   if (num(c.carro) != null) pracas[k].carro = num(c.carro);
   if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
   if (c.variavel === 'sim') pracas[k].variavel = true;
+  // sem_valor: cobra, mas sem tarifa oficial (ex.: cobrança indígena na MT-235). Entra na rota e na lista com
+  // valor zero (não soma) e a página avisa que a rota inclui essa cobrança.
+  if (c.variavel === 'sem_valor') { pracas[k].sem_valor = true; pracas[k].carro = 0; pracas[k].eixo = 0; pracas[k].variavel = false; }
   if (c.nome) pracas[k].nome = c.nome;
   if (c.operador) pracas[k].operador = c.operador;
   if (c.grupo) pracas[k].grupo = c.grupo;
