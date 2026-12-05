@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Gera a matriz completa numa máquina Linux qualquer com Docker, Node 20+ e osmium-tool.
-# Usado pelo workflow "Gerar matriz (Google Cloud)"; serve também para rodar à mão num servidor.
 # Precisa de ~32 GB de memória (ou 16 GB + swap) e ~40 GB de disco em $OSM_DIR.
 #
 #   OSM_DIR=/mnt/osm SO=osasco-sp,campinas-sp scripts/gerar.sh
@@ -46,7 +45,7 @@ echo "== Matriz"
 # Pedágio sempre recalculado do zero (os índices de pedagio-pracas dependem do pedagio.json da rodada).
 rm -rf out/pedagio out/pedagio-pracas out/pedagio.json out/pedagio-conferencia.txt
 if [ -n "$(ls out/matriz 2>/dev/null)" ]; then
-  echo "Aviso: out/matriz já tem arquivos (rodada retomada): o pedágio sai só para as origens que faltam e o Publicar vai ignorá-lo. Apague out/matriz para ter pedágio."
+  echo "Aviso: out/matriz já tem arquivos (rodada retomada): o pedágio sai só para as origens que faltam (incompleto). Apague out/matriz para ter pedágio."
 fi
 node scripts/cidades.mjs
 OSM_DATA=$(cat "$OSM_DIR/osm_data.txt" 2>/dev/null || true) node scripts/matriz.mjs

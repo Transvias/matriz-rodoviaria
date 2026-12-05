@@ -1,5 +1,5 @@
 // Confere as tarifas de carro de out/pracas.json (mapa + correções) com a lista de fontes oficiais em
-// data/pedagio-fontes.csv e diz o que precisa de atenção na atualização mensal:
+// data/pedagio-fontes.csv e diz o que precisa de atenção:
 // - praça cuja tarifa não está na tabela oficial da concessionária;
 // - concessionária cujo mês de reajuste já passou desde a última conferência;
 // - concessionária sem fonte cadastrada (as com mais praças primeiro).

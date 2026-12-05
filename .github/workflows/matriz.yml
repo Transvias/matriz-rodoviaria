@@ -1,7 +1,6 @@
 # Gera a matriz de distâncias rodoviárias entre os municípios do Brasil.
-# Rodar à mão (Actions > Gerar matriz > Run workflow). Leva algumas horas; refazer a cada 6 a 12 meses.
-# O resultado sai como artefato "matriz" (matriz.tar.gz), apagado em 3 dias. Quem gera a matriz copia o
-# arquivo para a Release do repositório privado do site; a matriz pronta não fica publicada aqui.
+# Rodar à mão (Actions > Gerar matriz > Run workflow). Leva algumas horas.
+# O resultado sai como artefato "matriz" (matriz.tar.gz.enc, criptografado), apagado em 3 dias.
 #
 # Mapa: OpenStreetMap via Geofabrik (licença ODbL: a página precisa citar "© OpenStreetMap contributors").
 # Roteador: OSRM, perfil de carro, algoritmo MLD.
@@ -110,7 +109,6 @@ jobs:
           fi
           tar -czf out/matriz.tar.gz -C out/pacote .
           # Repositório público: o artefato pode ser baixado por qualquer conta do GitHub, então sai criptografado.
-          # O Publicar (transvias-distancias) abre com a mesma chave (secret MATRIZ_CHAVE nos dois repositórios).
           if [ -z "$MATRIZ_CHAVE" ]; then echo "::error::Falta o secret MATRIZ_CHAVE: a matriz não sai sem criptografia."; exit 1; fi
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MATRIZ_CHAVE \
             -in out/matriz.tar.gz -out out/matriz.tar.gz.enc
