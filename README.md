@@ -28,6 +28,7 @@ Refazer a cada 6 a 12 meses, ou quando abrir uma rodovia importante.
 | `scripts/pracas.mjs` | Lê as praças de pedágio do OSM (`barrier=toll_booth`, `highway=toll_gantry`) e a tarifa da tag `charge` |
 | `scripts/pedagio.mjs` | Calcula, junto com a matriz, o pedágio de cada par (usado por `matriz.mjs`) |
 | `scripts/conferir-pedagio.mjs` | Compara o pedágio calculado com rotas do OSRM para uma amostra de pares |
+| `scripts/conferir-tarifas.mjs` | Compara as tarifas (mapa + correções) com as fontes oficiais de `data/pedagio-fontes.csv` |
 
 Formato de cada `<slug>.bin` (N = número de cidades, na ordem de `cidades.json`), little-endian:
 N valores `Uint16` com a distância em km, depois N valores `Uint16` com o tempo em minutos.
@@ -37,10 +38,24 @@ Pedágio, em `pedagio/<slug>.bin` (mesma ordem): N `Uint16` com o pedágio de ca
 N `Uint16` com o pedágio por eixo de caminhão em centavos e N `Uint8` com o número de praças (+128 se
 alguma praça tem tarifa que muda com horário ou dia). `0xFFFF` = sem rota, alguma praça da rota sem essa
 tarifa no mapa ou total acima de R$ 655; 255 = sem rota. `pedagio-pracas/<slug>.bin` lista as praças de
-cada rota (posição em `pedagio.json`). Correções conferidas na fonte ficam em `data/pedagio-correcoes.csv`. Uma praça conta
+cada rota (posição em `pedagio.json`). Correções conferidas na fonte ficam em `data/pedagio-correcoes.csv`
+(`tarifa` troca valores, nome ou operador; `ignorar` tira a praça; `nova` acrescenta uma praça ou pórtico que falta no mapa,
+com id negativo, lat, lon e direção na convenção da tag `direction`). Uma praça conta
 quando ir da origem até ela e dela ao destino leva o mesmo tempo e a mesma distância que a rota direta; praças
 com a tag `direction` só contam no sentido certo. Praça com tarifa zero para carro e caminhão (cobrança suspensa) não conta. `pedagio.json` traz as praças usadas e um resumo. É uma
 estimativa: a tarifa é a que está no OpenStreetMap.
+
+### Atualização mensal das tarifas
+
+`data/pedagio-fontes.csv` lista, por concessionária, a página oficial de tarifas (ANTT para as federais,
+ARTESP ou notícia do reajuste para as estaduais), o mês do reajuste, a data da última conferência e os
+valores de carro da tabela. Todo mês:
+
+1. `node scripts/pracas.mjs && node scripts/conferir-tarifas.mjs` aponta praças com tarifa fora da tabela,
+   concessionárias com reajuste depois da última conferência e operadores ainda sem fonte.
+2. Para cada aviso, abrir a fonte, acertar `tarifas_carro` e `conferido` em `pedagio-fontes.csv` e, onde o
+   mapa estiver errado, acrescentar a linha `tarifa` (ou `nova`, para praça que falta) em `pedagio-correcoes.csv`.
+3. Rodar a matriz de novo.
 
 Para rodar localmente com um OSRM já no ar:
 
