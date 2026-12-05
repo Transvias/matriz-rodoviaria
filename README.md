@@ -49,7 +49,7 @@ estimativa: a tarifa é a que está no OpenStreetMap.
 
 `data/pedagio-fontes.csv` lista, por concessionária, a página oficial de tarifas (ANTT para as federais,
 ARTESP ou notícia do reajuste para as estaduais), o mês ou dia/mês do reajuste (vazio = confere ao menos uma vez
-por ano), a data da última conferência (aaaa-mm-dd) e os valores de carro da tabela. Todo mês:
+por ano), a data da tabela oficial conferida (aaaa-mm-dd; a da página, não a do dia da conferência) e os valores de carro da tabela. Todo mês:
 
 1. `node scripts/pracas.mjs && node scripts/conferir-tarifas.mjs` aponta praças com tarifa fora da tabela,
    concessionárias com reajuste depois da última conferência e operadores ainda sem fonte.
