@@ -97,6 +97,8 @@ jobs:
           node scripts/conferir-pedagio.mjs || echo "::warning::Conferência do pedágio falhou (a matriz segue)."
 
       - name: Empacotar
+        env:
+          MATRIZ_CHAVE: ${{ secrets.MATRIZ_CHAVE }}
         run: |
           mkdir -p out/pacote/matriz
           cp out/matriz/*.bin out/pacote/matriz/
@@ -107,10 +109,16 @@ jobs:
             cp out/pedagio-conferencia.txt out/pacote/ || true
           fi
           tar -czf out/matriz.tar.gz -C out/pacote .
-          ls -lh out/matriz.tar.gz
+          # Repositório público: o artefato pode ser baixado por qualquer conta do GitHub, então sai criptografado.
+          # O Publicar (transvias-distancias) abre com a mesma chave (secret MATRIZ_CHAVE nos dois repositórios).
+          if [ -z "$MATRIZ_CHAVE" ]; then echo "::error::Falta o secret MATRIZ_CHAVE: a matriz não sai sem criptografia."; exit 1; fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MATRIZ_CHAVE \
+            -in out/matriz.tar.gz -out out/matriz.tar.gz.enc
+          rm out/matriz.tar.gz
+          ls -lh out/matriz.tar.gz.enc
 
       - uses: actions/upload-artifact@v4
         with:
           name: matriz
-          path: out/matriz.tar.gz
+          path: out/matriz.tar.gz.enc
           retention-days: 3
