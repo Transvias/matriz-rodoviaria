@@ -1,0 +1,127 @@
+// Lê as praças de pedágio do OpenStreetMap (nós barrier=toll_booth e highway=toll_gantry, exportados pelo
+// osmium em GeoJSON sequencial) e grava out/pracas.json com a tarifa de carro e por eixo de caminhão.
+//
+//   osmium tags-filter brasil.osm.pbf n/barrier=toll_booth n/highway=toll_gantry -R -o pracas.osm.pbf
+//   osmium export pracas.osm.pbf -f geojsonseq -u type_id -x print_record_separator=false -o pracas.geojsonseq
+//   PRACAS=pracas.geojsonseq node scripts/pracas.mjs
+//
+// Tarifa: tag charge do OSM, por exemplo "8.20BRL/motorcar;0.00BRL/motorcycle;8.20BRL/hgv/axle".
+// Dados © colaboradores do OpenStreetMap (ODbL).
+
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+
+const arquivo = process.env.PRACAS || '/mnt/osm/pracas.geojsonseq';
+const linhas = readFileSync(arquivo, 'utf8').split('\n').map((l) => l.replace(/^\x1e/, '').trim()).filter(Boolean);
+
+const CARRO = ['motorcar', 'car', 'motor_vehicle', 'vehicle'];
+const EIXO = ['hgv/axle', 'truck/axle', 'goods/axle', 'axle'];
+const RUMOS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
+
+// "8.20BRL/motorcar", "8,20 BRL/motorcar", "BRL 8.20/motorcar", "85.00BRL motorcar" -> { motorcar: 8.2 }.
+// Tarifa por dia ("Mo-Fr 9.80BRL/motorcar;Sa-Su 14.70BRL/motorcar"): vale a de dia útil, e a praça fica
+// marcada como tarifa variável.
+// Partes com horário ("06:00-09:00") ou condição ("@ (...)") são tarifa de pico: não entram no valor,
+// mas marcam a praça como variável.
+const CONHECIDOS = new Set([...CARRO, ...EIXO, 'motorcycle', 'hgv', 'bus', 'goods', 'truck', 'moped', 'mofa', 'bicycle', 'motorcar/axle', 'trailer', 'caravan']);
+function tarifas(tags) {
+  const out = {}, fds = {}, ruins = [];
+  let pico = false;
+  const partes = String(tags.charge || '').split(';').map((s) => s.trim()).filter(Boolean);
+  for (const p of partes) {
+    if (/@|\d{1,2}:\d{2}/.test(p)) { pico = true; continue; }
+    const m = p.match(/^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)[A-Za-z,\- ]*?)\s+)?(?:BRL|R\$)?\s*(\d+(?:[.,]\d+)?)\s*(?:BRL|R\$)?\s*(?:[\/\s]\s*(.+))?$/i);
+    if (!m) { ruins.push(p); continue; }
+    const valor = Number(m[2].replace(',', '.'));
+    const quem = (m[3] || 'vehicle').trim().toLowerCase().replace(/\s+/g, '');
+    if (!CONHECIDOS.has(quem)) { ruins.push(p); continue; }
+    const soFimDeSemana = m[1] && /^(Sa|Su|PH)/i.test(m[1]) && !/Mo|Tu|We|Th|Fr/i.test(m[1]);
+    (soFimDeSemana ? fds : out)[quem] = valor;
+  }
+  // Só fim de semana no mapa: usa esse. Senão, dia útil (sem misturar carro de dia útil com eixo de sábado).
+  // Só tarifa de fim de semana/feriado no mapa também é variável (vale num dia, não em outro).
+  const variavel = pico || Object.keys(fds).length > 0 || Object.keys(tags).some((k) => /^charge.*conditional/.test(k));
+  if (!Object.keys(out).length) Object.assign(out, fds);
+  // Também aparece como charge:motorcar=8.20 BRL.
+  for (const [k, v] of Object.entries(tags)) {
+    const m = k.match(/^charge:(.+)$/);
+    if (!m || /conditional/.test(m[1])) continue;
+    const n = String(v).trim().match(/^(?:BRL|R\$)?\s*(\d+(?:[.,]\d+)?)\s*(?:BRL|R\$)?$/i);
+    if (n) out[m[1].toLowerCase().replace(/:/g, '/')] = Number(n[1].replace(',', '.'));
+    else ruins.push(`${k}=${v}`);
+  }
+  const pega = (chaves) => { for (const c of chaves) if (out[c] != null) return out[c]; return null; };
+  return { carro: pega(CARRO), eixo: pega(EIXO), variavel, ruins };
+}
+
+// direction pode ser graus ("135") ou rumo ("SE"). forward/backward dependem do sentido da via: ficam sem rumo.
+function rumo(v) {
+  if (v == null) return null;
+  const s = String(v).trim().toUpperCase();
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s) % 360;
+  return RUMOS[s] ?? null;
+}
+
+const pracas = [], ruins = [];
+let semTarifa = 0, semEixo = 0, rumoTexto = 0;
+for (const l of linhas) {
+  const f = JSON.parse(l);
+  if (f.geometry?.type !== 'Point') continue;
+  const t = f.properties || {};
+  const id = Number(String(f.id).replace(/^n/, ''));
+  const tar = tarifas(t);
+  if (tar.ruins.length) ruins.push(`${id}: ${t.charge}`);
+  if (tar.carro == null) semTarifa++;
+  if (tar.eixo == null) semEixo++;
+  if (t.direction != null && rumo(t.direction) == null) rumoTexto++;
+  const [lon, lat] = f.geometry.coordinates;
+  pracas.push({
+    id, lat: +lat.toFixed(7), lon: +lon.toFixed(7),
+    nome: t.name || t.note || t.description || '',
+    operador: t.operator || '',
+    tipo: t.highway === 'toll_gantry' ? 'portico' : 'praca',
+    carro: tar.carro, eixo: tar.eixo, variavel: tar.variavel,
+    direcao: rumo(t.direction),
+    conferido: t.check_date || t['check_date:charge'] || t.survey_date || null,
+  });
+}
+
+// Correções conferidas na fonte (site da concessionária, ARTESP, ANTT): data/pedagio-correcoes.csv.
+// acao "tarifa" troca carro/eixo (vazio = mantém o do mapa); "ignorar" tira a praça do cálculo
+// (pórtico duplicado, praça desativada, cobrança que ainda não começou).
+// variavel "sim" = tarifa muda com horário/dia (a página avisa); grupo = pórticos que cobram uma vez só
+// por viagem (ex.: free flow por trecho): na mesma rota, conta só o primeiro do grupo.
+// isento_se = ids de praças separados por "|": se a rota passa por uma delas, este pórtico não cobra
+// (ex.: quem paga Arujá não paga o free flow da Dutra na Grande SP). Sem vírgula dentro dos campos.
+const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
+  .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
+  .map((l) => { const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte] = l.split(',').map((v) => (v ?? '').trim()); return { id: Number(id), acao, carro, eixo, variavel, grupo, isento, data, fonte }; });
+const noMapa = pracas.length;
+let corrigidas = 0;
+for (const c of correcoes) {
+  const k = pracas.findIndex((p) => p.id === c.id);
+  if (k < 0) { console.log(`::warning::Correção para a praça ${c.id}, que não está mais no mapa.`); continue; }
+  if (c.acao !== 'ignorar' && c.acao !== 'tarifa') { console.log(`::warning::Correção da praça ${c.id} com ação desconhecida "${c.acao}" (use tarifa ou ignorar).`); continue; }
+  corrigidas++;
+  if (c.acao === 'ignorar') { pracas.splice(k, 1); continue; }
+  const num = (v) => (v != null && v.trim() !== '' ? Number(v.replace(',', '.')) : null);
+  if (num(c.carro) != null) pracas[k].carro = num(c.carro);
+  if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
+  if (c.variavel === 'sim') pracas[k].variavel = true;
+  if (c.grupo) pracas[k].grupo = c.grupo;
+  if (c.isento) pracas[k].isento_se = c.isento.split('|').map(Number).filter(Boolean);
+  pracas[k].conferido = c.data || pracas[k].conferido;
+  pracas[k].fonte = c.fonte || null;
+}
+
+mkdirSync(new URL('../out/', import.meta.url), { recursive: true });
+writeFileSync(new URL('../out/pracas.json', import.meta.url), JSON.stringify(pracas));
+
+const texto = [
+  `${noMapa} praças/pórticos no OSM (${noMapa - pracas.length} ignoradas pelas correções)`,
+  `${noMapa - semTarifa} com tarifa de carro, ${noMapa - semEixo} com tarifa por eixo (antes das correções)`,
+  `${corrigidas} correções aplicadas de data/pedagio-correcoes.csv`,
+  `${pracas.filter((p) => p.direcao != null).length} com direção em graus/rumo, ${rumoTexto} com direção em texto (ignorada)`,
+  ruins.length ? `charge que não entendi (${ruins.length}): ${ruins.slice(0, 15).join(' | ')}` : 'todas as tags charge foram entendidas',
+].join('\n');
+console.log(texto);
+if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Praças de pedágio::${texto.replace(/%/g, '%25').replace(/\n/g, '%0A')}`);
