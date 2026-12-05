@@ -32,6 +32,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Conferir a chave da criptografia
+        env:
+          MATRIZ_CHAVE: ${{ secrets.MATRIZ_CHAVE }}
+        run: '[ -n "$MATRIZ_CHAVE" ] || { echo "::error::Falta o secret MATRIZ_CHAVE: a matriz não sai sem criptografia."; exit 1; }'
+
       - name: Liberar disco e criar swap
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL

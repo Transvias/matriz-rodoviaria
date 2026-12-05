@@ -27,9 +27,10 @@ export function cobradas(achadas) {
   for (const p of achadas.filter((x) => x.sem_valor || !(x.carro === 0 && !x.eixo))) {
     if (p.isento_se && p.isento_se.some((x) => ids.has(x))) continue;
     const ch = chaveNome(p.nome);
-    const k = out.findIndex((q) => (p.grupo && q.grupo === p.grupo)
+    // Praça sem valor oficial nunca se junta com praça com tarifa (o aviso sumiria).
+    const k = out.findIndex((q) => Boolean(q.sem_valor) === Boolean(p.sem_valor) && ((p.grupo && q.grupo === p.grupo)
       || (ch && !GENERICO.test(ch) && chaveNome(q.nome) === ch && metros(q, p) < 5000)
-      || metros(q, p) < 500);
+      || metros(q, p) < 500));
     if (k < 0) { out.push(p); continue; }
     const q = out[k];
     if (q.carro != null && (p.carro == null || p.carro > q.carro)) out[k] = p;
