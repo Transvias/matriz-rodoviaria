@@ -86,27 +86,62 @@ for (const l of linhas) {
 }
 
 // Correções conferidas na fonte (site da concessionária, ARTESP, ANTT): data/pedagio-correcoes.csv.
-// acao "tarifa" troca carro/eixo (vazio = mantém o do mapa); "ignorar" tira a praça do cálculo
+// acao "tarifa" troca carro/eixo (vazio = mantém o do mapa) e, se preenchidos, nome e operador; "ignorar" tira a praça do cálculo
 // (pórtico duplicado, praça desativada, cobrança que ainda não começou).
-// variavel "sim" = tarifa muda com horário/dia (a página avisa); grupo = pórticos que cobram uma vez só
+// variavel "sim" = tarifa muda com horário/dia (a página avisa); "sem_valor" = cobra sem tarifa oficial; grupo = pórticos que cobram uma vez só
 // por viagem (ex.: free flow por trecho): na mesma rota, conta só o primeiro do grupo.
 // isento_se = ids de praças separados por "|": se a rota passa por uma delas, este pórtico não cobra
 // (ex.: quem paga Arujá não paga o free flow da Dutra na Grande SP). Sem vírgula dentro dos campos.
 const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
   .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
-  .map((l) => { const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte] = l.split(',').map((v) => (v ?? '').trim()); return { id: Number(id), acao, carro, eixo, variavel, grupo, isento, data, fonte }; });
+  .map((l) => {
+    const campos = l.split(',');
+    // 10 campos (até obs) ou 16 (com lat..direcao). Vírgula ou aspas dentro de um campo desalinham as colunas.
+    if ((campos.length !== 10 && campos.length !== 16) || l.includes('"')) {
+      console.log(`::warning::Correção ignorada (${campos.length} campos; use ";" em vez de vírgula e não use aspas): ${l.slice(0, 80)}`);
+      return null;
+    }
+    const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte, , lat, lon, nome, operador, tipo, direcao] = campos.map((v) => (v ?? '').trim());
+    return { id: Number(id), acao, carro, eixo, variavel, grupo, isento, data, fonte, lat, lon, nome, operador, tipo, direcao };
+  })
+  .filter(Boolean);
 const noMapa = pracas.length;
-let corrigidas = 0;
+let corrigidas = 0, novas = 0;
+// acao "nova": praça/pórtico que falta no mapa (id negativo, para não colidir com os do OSM), com lat, lon,
+// nome, operador, tipo (praca|portico) e direcao (mesma convenção da tag direction do OSM; vazio = os dois sentidos).
+const novasAceitas = new Set();
+for (const c of correcoes.filter((x) => x.acao === 'nova')) {
+  const lat = Number(c.lat), lon = Number(c.lon);
+  // Brasil: lat -34..6, lon -74..-28 (pega lat/lon vazias, que viram 0, e lat/lon trocadas).
+  if (!(c.id < 0) || c.lat === '' || c.lon === '' || !(lat > -34 && lat < 6 && lon > -74 && lon < -28) || pracas.some((p) => p.id === c.id)) {
+    console.log(`::warning::Praça nova ${c.id} ignorada: precisa de id negativo único e lat/lon no Brasil.`);
+    continue;
+  }
+  const direcao = c.direcao !== '' ? rumo(c.direcao) : null;
+  if (c.direcao !== '' && direcao == null) console.log(`::warning::Praça nova ${c.id}: direção "${c.direcao}" não entendida, conta nos dois sentidos.`);
+  pracas.push({
+    id: c.id, lat, lon, nome: c.nome, operador: c.operador, tipo: c.tipo === 'portico' ? 'portico' : 'praca',
+    carro: null, eixo: null, variavel: false, direcao, conferido: null,
+  });
+  novasAceitas.add(c);
+  novas++;
+}
 for (const c of correcoes) {
+  if (c.acao === 'nova' && !novasAceitas.has(c)) continue; // já avisada acima; não mexe em outra praça com o mesmo id
   const k = pracas.findIndex((p) => p.id === c.id);
   if (k < 0) { console.log(`::warning::Correção para a praça ${c.id}, que não está mais no mapa.`); continue; }
-  if (c.acao !== 'ignorar' && c.acao !== 'tarifa') { console.log(`::warning::Correção da praça ${c.id} com ação desconhecida "${c.acao}" (use tarifa ou ignorar).`); continue; }
+  if (!['ignorar', 'tarifa', 'nova'].includes(c.acao)) { console.log(`::warning::Correção da praça ${c.id} com ação desconhecida "${c.acao}" (use tarifa, ignorar ou nova).`); continue; }
   corrigidas++;
   if (c.acao === 'ignorar') { pracas.splice(k, 1); continue; }
   const num = (v) => (v != null && v.trim() !== '' ? Number(v.replace(',', '.')) : null);
   if (num(c.carro) != null) pracas[k].carro = num(c.carro);
   if (num(c.eixo) != null) pracas[k].eixo = num(c.eixo);
   if (c.variavel === 'sim') pracas[k].variavel = true;
+  // sem_valor: cobra, mas sem tarifa oficial (ex.: cobrança indígena na MT-235). Entra na rota e na lista com
+  // valor zero (não soma) e a página avisa que a rota inclui essa cobrança.
+  if (c.variavel === 'sem_valor') { pracas[k].sem_valor = true; pracas[k].carro = 0; pracas[k].eixo = 0; pracas[k].variavel = false; }
+  if (c.nome) pracas[k].nome = c.nome;
+  if (c.operador) pracas[k].operador = c.operador;
   if (c.grupo) pracas[k].grupo = c.grupo;
   if (c.isento) pracas[k].isento_se = c.isento.split('|').map(Number).filter(Boolean);
   pracas[k].conferido = c.data || pracas[k].conferido;
@@ -117,9 +152,9 @@ mkdirSync(new URL('../out/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../out/pracas.json', import.meta.url), JSON.stringify(pracas));
 
 const texto = [
-  `${noMapa} praças/pórticos no OSM (${noMapa - pracas.length} ignoradas pelas correções)`,
+  `${noMapa} praças/pórticos no OSM (${noMapa - (pracas.length - novas)} ignoradas pelas correções)`,
   `${noMapa - semTarifa} com tarifa de carro, ${noMapa - semEixo} com tarifa por eixo (antes das correções)`,
-  `${corrigidas} correções aplicadas de data/pedagio-correcoes.csv`,
+  `${corrigidas} correções aplicadas de data/pedagio-correcoes.csv (${novas} praças novas, fora do mapa)`,
   `${pracas.filter((p) => p.direcao != null).length} com direção em graus/rumo, ${rumoTexto} com direção em texto (ignorada)`,
   ruins.length ? `charge que não entendi (${ruins.length}): ${ruins.slice(0, 15).join(' | ')}` : 'todas as tags charge foram entendidas',
 ].join('\n');

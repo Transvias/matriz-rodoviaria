@@ -1,7 +1,6 @@
 # Gera a matriz de distâncias rodoviárias entre os municípios do Brasil.
-# Rodar à mão (Actions > Gerar matriz > Run workflow). Leva algumas horas; refazer a cada 6 a 12 meses.
-# O resultado sai como artefato "matriz" (matriz.tar.gz), apagado em 3 dias. Quem gera a matriz copia o
-# arquivo para a Release do repositório privado do site; a matriz pronta não fica publicada aqui.
+# Rodar à mão (Actions > Gerar matriz > Run workflow). Leva algumas horas.
+# O resultado sai como artefato "matriz" (matriz.tar.gz.enc, criptografado), apagado em 3 dias.
 #
 # Mapa: OpenStreetMap via Geofabrik (licença ODbL: a página precisa citar "© OpenStreetMap contributors").
 # Roteador: OSRM, perfil de carro, algoritmo MLD.
@@ -32,6 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Conferir a chave da criptografia
+        env:
+          MATRIZ_CHAVE: ${{ secrets.MATRIZ_CHAVE }}
+        run: '[ -n "$MATRIZ_CHAVE" ] || { echo "::error::Falta o secret MATRIZ_CHAVE: a matriz não sai sem criptografia."; exit 1; }'
 
       - name: Liberar disco e criar swap
         run: |
@@ -65,6 +69,11 @@ jobs:
           [ -f /mnt/osm/pracas.geojsonseq ] && { PRACAS=/mnt/osm/pracas.geojsonseq node scripts/pracas.mjs \
             || { echo "::warning::Leitura das praças falhou: matriz sem pedágio."; rm -f out/pracas.json; }; } || true
 
+      - name: Conferir tarifas com as fontes oficiais
+        # Só avisa (não para a rodada): tarifas fora da tabela oficial e reajustes a conferir.
+        continue-on-error: true
+        run: '[ -f out/pracas.json ] && node scripts/conferir-tarifas.mjs || true'
+
       - name: Preparar o OSRM
         run: |
           cd /mnt/osm
@@ -92,6 +101,8 @@ jobs:
           node scripts/conferir-pedagio.mjs || echo "::warning::Conferência do pedágio falhou (a matriz segue)."
 
       - name: Empacotar
+        env:
+          MATRIZ_CHAVE: ${{ secrets.MATRIZ_CHAVE }}
         run: |
           mkdir -p out/pacote/matriz
           cp out/matriz/*.bin out/pacote/matriz/
@@ -102,10 +113,15 @@ jobs:
             cp out/pedagio-conferencia.txt out/pacote/ || true
           fi
           tar -czf out/matriz.tar.gz -C out/pacote .
-          ls -lh out/matriz.tar.gz
+          # Repositório público: o artefato pode ser baixado por qualquer conta do GitHub, então sai criptografado.
+          if [ -z "$MATRIZ_CHAVE" ]; then echo "::error::Falta o secret MATRIZ_CHAVE: a matriz não sai sem criptografia."; exit 1; fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MATRIZ_CHAVE \
+            -in out/matriz.tar.gz -out out/matriz.tar.gz.enc
+          rm out/matriz.tar.gz
+          ls -lh out/matriz.tar.gz.enc
 
       - uses: actions/upload-artifact@v4
         with:
           name: matriz
-          path: out/matriz.tar.gz
+          path: out/matriz.tar.gz.enc
           retention-days: 3

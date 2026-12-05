@@ -94,6 +94,8 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
     pracas.push({ ...p, rumo, k: pracas.length });
   });
   const P = pracas.length;
+  // Praça acrescentada pelas correções (id negativo) fora da via: a coordenada do CSV precisa ir para cima da pista.
+  for (const id of descartadas.filter((x) => x < 0)) console.log(`::warning::Praça nova ${id} (pedagio-correcoes.csv) ficou a mais de ${ENCAIXE_M} m da via e não conta.`);
   const rumos = (lista) => lista.map((p) => (p.rumo == null ? '' : `${Math.round(p.rumo)},${ABERTURA}`));
 
   // 2) Tabela praças -> todas as cidades, guardada por destino (d * P + p) para o laço ficar rápido.
@@ -195,7 +197,7 @@ export async function prepararPedagio({ OSRM, cidades, saida }) {
       fonte: 'Dados © colaboradores do OpenStreetMap (ODbL)',
       pracas: pracas.map((p, k) => ({
         id: p.id, nome: p.nome, operador: p.operador, tipo: p.tipo, lat: p.lat, lon: p.lon,
-        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), grupo: p.grupo || null, isento_se: p.isento_se || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
+        carro: p.carro, eixo: p.eixo, variavel: Boolean(p.variavel), sem_valor: Boolean(p.sem_valor), grupo: p.grupo || null, isento_se: p.isento_se || null, fonte: p.fonte || null, rumo: p.rumo, conferido: p.conferido, pares: resumo.usoPraca[k],
       })),
     };
     writeFileSync(new URL('../out/pedagio.json', import.meta.url), JSON.stringify(meta));
