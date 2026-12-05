@@ -1,8 +1,7 @@
 // Gera data/cidades.json a partir dos CSVs do IBGE (fonte: github.com/kelvins/municipios-brasileiros).
 // A ordem do arquivo (por código IBGE) é a ordem das colunas da matriz: não mude sem gerar a matriz de novo.
 //
-// O slug segue o formato das URLs do portal (/rotas/santa-barbara-doeste-sp/sao-paulo-sp):
-// sem acento, apóstrofo some, qualquer outro sinal vira hífen, tudo minúsculo, "-uf" no fim.
+// Slug (ex.: santa-barbara-doeste-sp): sem acento, apóstrofo some, qualquer outro sinal vira hífen, tudo minúsculo, "-uf" no fim.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
