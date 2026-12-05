@@ -22,7 +22,9 @@ const GENERICO = /^(pedagio|praca|praca de pedagio|pedagio free flow|free flow|p
 export function cobradas(achadas) {
   const ids = new Set(achadas.map((p) => p.id));
   const out = [];
-  for (const p of achadas) {
+  // Praça com tarifa zero para carro e caminhão (cobrança suspensa) sai antes de juntar: assim não esconde uma
+  // praça sem valor oficial (sem_valor) ou outra praça de verdade a menos de 500 m.
+  for (const p of achadas.filter((x) => x.sem_valor || !(x.carro === 0 && !x.eixo))) {
     if (p.isento_se && p.isento_se.some((x) => ids.has(x))) continue;
     const ch = chaveNome(p.nome);
     const k = out.findIndex((q) => (p.grupo && q.grupo === p.grupo)
@@ -32,5 +34,5 @@ export function cobradas(achadas) {
     const q = out[k];
     if (q.carro != null && (p.carro == null || p.carro > q.carro)) out[k] = p;
   }
-  return out.filter((p) => p.sem_valor || !(p.carro === 0 && !p.eixo));
+  return out;
 }
