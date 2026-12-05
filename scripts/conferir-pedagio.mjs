@@ -46,6 +46,19 @@ function lerBin(slug, destino) {
   return { carro: v(b.readUInt16LE(j * 2)), eixo: v(b.readUInt16LE(N * 2 + j * 2)), n: c === 255 ? 255 : c & 127, variavel: c !== 255 && c >= 128, pracas };
 }
 
+// Menor distância (m) do ponto p à linha geo ([lon, lat]...), em projeção local plana.
+function pertoDaLinha(geo, p) {
+  const kx = 111320 * Math.cos((p.lat * Math.PI) / 180), ky = 110540;
+  let melhor = Infinity;
+  for (let i = 0; i + 1 < geo.length; i++) {
+    const ax = (geo[i][0] - p.lon) * kx, ay = (geo[i][1] - p.lat) * ky, bx = (geo[i + 1][0] - p.lon) * kx, by = (geo[i + 1][1] - p.lat) * ky;
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    melhor = Math.min(melhor, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return melhor;
+}
+
 async function pelaRota(o, d) {
   const a = cidades[idx[o]], b = cidades[idx[d]];
   const r = await fetch(`${OSRM}/route/v1/driving/${a.lon.toFixed(5)},${a.lat.toFixed(5)};${b.lon.toFixed(5)},${b.lat.toFixed(5)}?overview=full&geometries=geojson&annotations=nodes`);
@@ -55,18 +68,21 @@ async function pelaRota(o, d) {
   const geo = j.routes[0].geometry.coordinates;
   // Praças no sentido certo, na ordem da rota; quais cobram: mesmas regras do cálculo (pedagio-regras.mjs).
   const naRota = new Set(nos), achadas = [];
-  for (const id of naRota) {
-    const p = porId.get(id);
-    if (!p) continue;
+  // Praças acrescentadas pelas correções (id negativo) não são nós do OSM: valem se estão a até 30 m da linha da rota.
+  const candidatas = [...naRota].map((id) => porId.get(id)).filter(Boolean)
+    .concat([...porId.values()].filter((p) => p.id < 0 && pertoDaLinha(geo, p) <= 30));
+  for (const p of candidatas) {
+    // Posição na rota (vértice mais próximo): para o sentido e para manter a ordem da viagem.
+    let k = -1, melhor = Infinity;
+    geo.forEach((c, i) => { const m = metros({ lat: c[1], lon: c[0] }, p); if (m < melhor) { melhor = m; k = i; } });
     if (p.rumo != null) {
-      // Sentido da rota no ponto da praça.
-      let k = -1, melhor = Infinity;
-      geo.forEach((c, i) => { const m = metros({ lat: c[1], lon: c[0] }, p); if (m < melhor) { melhor = m; k = i; } });
       const ida = k < geo.length - 1 ? rumoDe(geo[k], geo[k + 1]) : rumoDe(geo[k - 1], geo[k]);
       if (difAng(ida, p.rumo) > 60) continue;
     }
-    achadas.push(p);
+    achadas.push({ p, k });
   }
+  achadas.sort((x, y) => x.k - y.k);
+  achadas.splice(0, achadas.length, ...achadas.map((x) => x.p));
   const contadas = cobradas(achadas);
   const soma = (k) => (contadas.some((p) => p[k] == null) ? null : Math.round(contadas.reduce((s, p) => s + p[k], 0) * 100) / 100);
   return { carro: soma('carro'), eixo: soma('eixo'), n: contadas.length, pracas: contadas.map((p) => `${p.nome || p.id} ${p.carro ?? '?'}`) };

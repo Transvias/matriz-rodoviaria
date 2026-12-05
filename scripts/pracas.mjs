@@ -95,26 +95,39 @@ for (const l of linhas) {
 const correcoes = readFileSync(new URL('../data/pedagio-correcoes.csv', import.meta.url), 'utf8')
   .trim().split(/\r?\n/).slice(1).filter((l) => l.trim() && !l.startsWith('#'))
   .map((l) => {
-    const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte, , lat, lon, nome, operador, tipo, direcao] = l.split(',').map((v) => (v ?? '').trim());
+    const campos = l.split(',');
+    // 10 campos (até obs) ou 16 (com lat..direcao). Vírgula ou aspas dentro de um campo desalinham as colunas.
+    if ((campos.length !== 10 && campos.length !== 16) || l.includes('"')) {
+      console.log(`::warning::Correção ignorada (${campos.length} campos; use ";" em vez de vírgula e não use aspas): ${l.slice(0, 80)}`);
+      return null;
+    }
+    const [id, acao, carro, eixo, variavel, grupo, isento, data, fonte, , lat, lon, nome, operador, tipo, direcao] = campos.map((v) => (v ?? '').trim());
     return { id: Number(id), acao, carro, eixo, variavel, grupo, isento, data, fonte, lat, lon, nome, operador, tipo, direcao };
-  });
+  })
+  .filter(Boolean);
 const noMapa = pracas.length;
 let corrigidas = 0, novas = 0;
 // acao "nova": praça/pórtico que falta no mapa (id negativo, para não colidir com os do OSM), com lat, lon,
 // nome, operador, tipo (praca|portico) e direcao (mesma convenção da tag direction do OSM; vazio = os dois sentidos).
+const novasAceitas = new Set();
 for (const c of correcoes.filter((x) => x.acao === 'nova')) {
   const lat = Number(c.lat), lon = Number(c.lon);
-  if (!(c.id < 0) || !Number.isFinite(lat) || !Number.isFinite(lon) || pracas.some((p) => p.id === c.id)) {
-    console.log(`::warning::Praça nova ${c.id} ignorada: precisa de id negativo único, lat e lon.`);
+  // Brasil: lat -34..6, lon -74..-28 (pega lat/lon vazias, que viram 0, e lat/lon trocadas).
+  if (!(c.id < 0) || c.lat === '' || c.lon === '' || !(lat > -34 && lat < 6 && lon > -74 && lon < -28) || pracas.some((p) => p.id === c.id)) {
+    console.log(`::warning::Praça nova ${c.id} ignorada: precisa de id negativo único e lat/lon no Brasil.`);
     continue;
   }
+  const direcao = c.direcao !== '' ? rumo(c.direcao) : null;
+  if (c.direcao !== '' && direcao == null) console.log(`::warning::Praça nova ${c.id}: direção "${c.direcao}" não entendida, conta nos dois sentidos.`);
   pracas.push({
     id: c.id, lat, lon, nome: c.nome, operador: c.operador, tipo: c.tipo === 'portico' ? 'portico' : 'praca',
-    carro: null, eixo: null, variavel: false, direcao: c.direcao !== '' ? rumo(c.direcao) : null, conferido: null,
+    carro: null, eixo: null, variavel: false, direcao, conferido: null,
   });
+  novasAceitas.add(c);
   novas++;
 }
 for (const c of correcoes) {
+  if (c.acao === 'nova' && !novasAceitas.has(c)) continue; // já avisada acima; não mexe em outra praça com o mesmo id
   const k = pracas.findIndex((p) => p.id === c.id);
   if (k < 0) { console.log(`::warning::Correção para a praça ${c.id}, que não está mais no mapa.`); continue; }
   if (!['ignorar', 'tarifa', 'nova'].includes(c.acao)) { console.log(`::warning::Correção da praça ${c.id} com ação desconhecida "${c.acao}" (use tarifa, ignorar ou nova).`); continue; }

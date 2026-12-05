@@ -64,8 +64,11 @@ jobs:
           cd "$GITHUB_WORKSPACE" && rm -f out/pracas.json
           [ -f /mnt/osm/pracas.geojsonseq ] && { PRACAS=/mnt/osm/pracas.geojsonseq node scripts/pracas.mjs \
             || { echo "::warning::Leitura das praças falhou: matriz sem pedágio."; rm -f out/pracas.json; }; } || true
-          # Só avisa (não para a rodada): tarifas fora da tabela oficial e reajustes a conferir.
-          [ -f out/pracas.json ] && { node scripts/conferir-tarifas.mjs || echo "::warning::Conferência das tarifas falhou."; } || true
+
+      - name: Conferir tarifas com as fontes oficiais
+        # Só avisa (não para a rodada): tarifas fora da tabela oficial e reajustes a conferir.
+        continue-on-error: true
+        run: '[ -f out/pracas.json ] && node scripts/conferir-tarifas.mjs || true'
 
       - name: Preparar o OSRM
         run: |

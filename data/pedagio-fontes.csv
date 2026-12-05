@@ -23,7 +23,7 @@ Triunfo Transbrasiliana,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/
 CCR ViaSul,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/viasul/tarifas-de-pedagio,,2026-12-05,6.90,
 CCR RioSP,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ccr-rio-sp/tarifas-de-pedagio,,2026-12-05,4.60|8.20|17.10|14.70|4.90|8.10|3.26,free flow da Grande SP (3;26) tem tabela própria da concessionária; P8-P10 com tarifa de fim de semana 8;10
 Way-262,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/way-262/tarifas-de-pedagio,outubro,2026-12-05,11.00|9.40|11.20|10.70|10.20|11.10,faltam no mapa os pórticos free flow de Nova Serrana (km 452;95) e Ibiá (km 665;1); Campo Florido é da Way-153 (o mapa dizia Way-262)
-Way-153,federal,https://www.maisgoias.com.br/cidades/com-aumento-de-quase-100-pedagios-da-br-153-em-goias-e-mg-chegam-a-r-12490-confira/,março,2026-12-05,15.60|14.90|13.20|12.00|14.20,BR-153/262 GO/MG desde 26/03/2026 (antes Triunfo Concebra); sem página de tarifas na lista da ANTT
+Way-153,federal,https://www.maisgoias.com.br/cidades/com-aumento-de-quase-100-pedagios-da-br-153-em-goias-e-mg-chegam-a-r-12490-confira/,26/03,2026-12-05,15.60|14.90|13.20|12.00|14.20,BR-153/262 GO/MG desde 26/03/2026 (antes Triunfo Concebra); sem página de tarifas na lista da ANTT
 Nova 381,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/nova-381/tarifas-de-pedagio,,2026-12-05,16.20|13.40|15.70|12.60|13.20,
 Concessionária de Rodovia Nova 381 S.A.,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/nova-381/tarifas-de-pedagio,,2026-12-05,16.20|13.40|15.70|12.60|13.20,mesma concessão com outro nome no mapa
 Via Campo,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/via-campos/tarifa-de-pedagio/tarifas-de-pedagio,,2026-12-05,18.80,
@@ -31,11 +31,11 @@ VIABAHIA,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias
 Elovias,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/elovias,,,,página de tarifas da ANTT vazia em 05/12/2026; mapa com 21;00
 EPR Iguaçu,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-iguacu,,,,tarifas da ANTT em imagem; mapa conferido em 08/11/2026
 CCR PRVias,federal,https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/pr-vias,,,,tarifas da ANTT em imagem
-Arteris ViaPaulista,SP,https://brasil61.com/n/sao-paulo-pedagios-da-viapaulista-ficam-4-58-mais-caros-em-11-pracas-bras2617510,novembro,2026-12-05,11.10|21.20|12.30|12.50|8.00|7.30|8.70|8.20,
+Arteris ViaPaulista,SP,https://brasil61.com/n/sao-paulo-pedagios-da-viapaulista-ficam-4-58-mais-caros-em-11-pracas-bras2617510,23/11,2026-12-05,11.10|21.20|12.30|12.50|8.00|7.30|8.70|8.20,
 CNL Novo Litoral,SP,https://diariodotransporte.com.br/2026/10/31/pedagios-ficam-mais-caros-a-partir-da-meia-noite-deste-domingo-1o-em-rodovias-de-sao-paulo-veja-os-novos-valores-e-o-que-muda-para-os-motoristas/,novembro,2026-12-05,1.63|2.08|7.27|6.07|5.85,
 Rota Mogiana,SP,https://diariodotransporte.com.br/2026/10/31/pedagios-ficam-mais-caros-a-partir-da-meia-noite-deste-domingo-1o-em-rodovias-de-sao-paulo-veja-os-novos-valores-e-o-que-muda-para-os-motoristas/,julho,2026-12-05,8.80|7.80|8.15|8.10|10.45|4.60|6.30|7.40|10.75,antiga Renovias (desde 01/11/2026)
 Ecovias Noroeste Paulista,SP,https://www.artesp.sp.gov.br/artesp/setor-regulado/rodovia/pedagios,maio,,,mapa conferido em 01/05/2026; Pirangi e Monte Alto viraram free flow em 01/11/2026 sem mudar tarifa
-Ecovias Raposo Castello,SP,https://diariodotransporte.com.br/2026/03/19/ecovias-raposo-castelo-e-rota-sorocabana-terao-pedagios-reajustados-em-444-a-partir-de-30-de-marco-decide-artesp/,março,,,mapa conferido em 30/03/2026
-Motiva Sorocabana,SP,https://diariodotransporte.com.br/2026/03/19/ecovias-raposo-castelo-e-rota-sorocabana-terao-pedagios-reajustados-em-444-a-partir-de-30-de-marco-decide-artesp/,março,,,
+Ecovias Raposo Castello,SP,https://diariodotransporte.com.br/2026/03/19/ecovias-raposo-castelo-e-rota-sorocabana-terao-pedagios-reajustados-em-444-a-partir-de-30-de-marco-decide-artesp/,30/03,,,mapa conferido em 30/03/2026
+Motiva Sorocabana,SP,https://diariodotransporte.com.br/2026/03/19/ecovias-raposo-castelo-e-rota-sorocabana-terao-pedagios-reajustados-em-444-a-partir-de-30-de-marco-decide-artesp/,30/03,,,
 CCR Rodoanel Oeste,SP,https://www.artesp.sp.gov.br/artesp/setor-regulado/rodovia/pedagios,julho,,,a conferir: mapa com 3;65 sem data de conferência
 EGR,RS,https://estado.rs.gov.br,,,,a conferir: mapa conferido em 2023

@@ -10,7 +10,8 @@
 import { readFileSync } from 'node:fs';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const hoje = process.env.HOJE ? new Date(process.env.HOJE) : new Date();
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const hoje = process.env.HOJE && DATA.test(process.env.HOJE) ? new Date(process.env.HOJE) : new Date();
 
 const pracas = JSON.parse(readFileSync(new URL('../out/pracas.json', import.meta.url), 'utf8'));
 const fontes = readFileSync(new URL('../data/pedagio-fontes.csv', import.meta.url), 'utf8')
@@ -28,12 +29,14 @@ for (const p of pracas) {
   porOperador.get(k).push(p);
 }
 
-// Última vez (até hoje) em que o mês de reajuste começou.
-function ultimoReajuste(mes) {
-  const m = MESES.indexOf(mes.toLowerCase());
-  if (m < 0) return null;
-  const ano = hoje.getUTCMonth() >= m ? hoje.getUTCFullYear() : hoje.getUTCFullYear() - 1;
-  return new Date(Date.UTC(ano, m, 1));
+// Última vez (até hoje) em que veio o reajuste anual. Aceita o mês ("julho", vale o dia 1º) ou dia/mês ("23/11").
+function ultimoReajuste(quando) {
+  let m, d = 1;
+  const dm = quando.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (dm) { d = Number(dm[1]); m = Number(dm[2]) - 1; } else m = MESES.indexOf(quando.toLowerCase());
+  if (!(m >= 0 && m < 12)) return null;
+  const neste = new Date(Date.UTC(hoje.getUTCFullYear(), m, d));
+  return neste <= hoje ? neste : new Date(Date.UTC(hoje.getUTCFullYear() - 1, m, d));
 }
 
 for (const f of fontes) {
@@ -45,9 +48,14 @@ for (const f of fontes) {
       + fora.slice(0, 6).map((p) => `${p.id} ${p.nome || ''} ${p.carro}`).join('; '));
   }
   if (!f.conferido) avisos.push(`${f.operador}: sem conferência registrada (${f.obs || f.fonte})`);
+  else if (!DATA.test(f.conferido)) avisos.push(`${f.operador}: data de conferência "${f.conferido}" fora do formato aaaa-mm-dd`);
   else if (f.reajuste) {
     const r = ultimoReajuste(f.reajuste);
-    if (r && new Date(f.conferido) < r) avisos.push(`${f.operador}: reajuste de ${f.reajuste} depois da última conferência (${f.conferido}) — ${f.fonte}`);
+    if (!r) avisos.push(`${f.operador}: reajuste "${f.reajuste}" não entendido (use o mês, ex. julho, ou dia/mês, ex. 23/11)`);
+    else if (new Date(f.conferido) < r) avisos.push(`${f.operador}: reajuste de ${f.reajuste} depois da última conferência (${f.conferido}) — ${f.fonte}`);
+  } else if ((hoje - new Date(f.conferido)) / 864e5 > 365) {
+    // Sem data de reajuste conhecida (federais): pelo menos uma conferência por ano.
+    avisos.push(`${f.operador}: conferido há mais de um ano (${f.conferido}) — ${f.fonte}`);
   }
 }
 
