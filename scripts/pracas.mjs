@@ -142,6 +142,7 @@ for (const c of correcoes) {
   if (c.variavel === 'sem_valor') { pracas[k].sem_valor = true; pracas[k].carro = 0; pracas[k].eixo = 0; pracas[k].variavel = false; }
   if (c.nome) pracas[k].nome = c.nome;
   if (c.operador) pracas[k].operador = c.operador;
+  if (c.tipo === 'portico' || c.tipo === 'praca') pracas[k].tipo = c.tipo; // ex.: praça que virou pórtico de free flow
   if (c.grupo) pracas[k].grupo = c.grupo;
   if (c.isento) pracas[k].isento_se = c.isento.split('|').map(Number).filter(Boolean);
   pracas[k].conferido = c.data || pracas[k].conferido;
